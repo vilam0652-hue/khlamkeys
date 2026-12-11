@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Khlam" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@color/deep</item>
+        <item name="android:navigationBarColor">@color/deep</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">#e0652e</item>
+    </style>
+</resources>

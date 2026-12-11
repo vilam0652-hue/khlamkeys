@@ -1,1 +1,6 @@
 старая-версия-v1.html
+server/data/
+android/.gradle/
+android/**/build/
+android/local.properties
+*.jks
