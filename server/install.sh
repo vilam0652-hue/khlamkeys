@@ -29,11 +29,12 @@ ask() { # ask VAR "вопрос" [default] [secret]
 }
 
 # старые настройки при обновлении
-OLD_DOMAIN=""; OLD_TOKEN=""; OLD_CHANNEL=""
+OLD_DOMAIN=""; OLD_TOKEN=""; OLD_CHANNEL=""; OLD_PORT=""
 if [ -f "$ENVF" ]; then
   OLD_DOMAIN=$(sed -n 's#^PUBLIC_URL=https://##p' "$ENVF")
   OLD_TOKEN=$(sed -n 's/^BOT_TOKEN=//p' "$ENVF")
   OLD_CHANNEL=$(sed -n 's/^CHANNEL=//p' "$ENVF")
+  OLD_PORT=$(sed -n 's/^PORT=//p' "$ENVF")
 fi
 
 say "Ставлю системные пакеты"
@@ -89,6 +90,13 @@ if ! command -v caddy >/dev/null; then
   apt-get update -qq && apt-get install -y -qq caddy >/dev/null
 fi
 
+# внутренний порт игры: редкий, и если занят чужой программой — берём случайный свободный
+busy() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q .; }
+APORT=${APP_PORT:-${OLD_PORT:-38471}}
+systemctl stop $SVC 2>/dev/null || true
+while busy "$APORT"; do APORT=$(shuf -i 20000-60999 -n 1); done
+echo "Внутренний порт игры: $APORT (наружу не открывается, снаружи только 80/443 через Caddy)"
+
 say "Скачиваю игру в $APP"
 id khlam >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin khlam
 if [ -d "$APP/.git" ]; then
@@ -100,7 +108,7 @@ mkdir -p "$DATA"; chown -R khlam:khlam "$DATA"; chmod 750 "$DATA"
 
 umask 077
 cat > "$ENVF" <<EOF
-PORT=3000
+PORT=$APORT
 HOST=127.0.0.1
 PUBLIC_URL=https://$DOMAIN
 BOT_TOKEN=${BOT_TOKEN:-}
@@ -142,7 +150,7 @@ cat > "$CF" <<EOF
 # khlamkeys
 $DOMAIN {
 	encode gzip
-	reverse_proxy 127.0.0.1:3000
+	reverse_proxy 127.0.0.1:$APORT
 }
 EOF
 caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || die "Caddy не принял конфиг $CF"
@@ -159,7 +167,7 @@ systemctl reload caddy 2>/dev/null || systemctl restart caddy
 say "Проверяю"
 ok=""
 for i in $(seq 1 20); do
-  if curl -fsS --max-time 3 http://127.0.0.1:3000/api/ping >/dev/null 2>&1; then ok=1; break; fi
+  if curl -fsS --max-time 3 http://127.0.0.1:$APORT/api/ping >/dev/null 2>&1; then ok=1; break; fi
   sleep 1
 done
 [ -n "$ok" ] || { journalctl -u $SVC -n 30 --no-pager; die "сервер игры не запустился"; }
