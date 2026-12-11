@@ -3,7 +3,7 @@ plugins {
 }
 
 def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
-def startUrl = System.getenv('START_URL') ?: 'https://vilam0652-hue.github.io/khlamkeys/'
+def startUrl = System.getenv('START_URL') ?: 'https://45.86.65.213.sslip.io:8443/'
 
 android {
     namespace 'ru.khlamkeys.app'
