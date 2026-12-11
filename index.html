@@ -17,7 +17,12 @@
    TYPE Russo One for titles and numbers + Rubik for text
    LAYOUT sticky top bar with level and balance, live drop ribbon, tab row; each tab its own screen; stacked on phone */
 :root{color-scheme:dark;--bg:#14231a;--deep:#0d1811;--panel:#1d3324;--edge:#2f4c37;--ink:#eef0e6;--mute:#a9b8a8;--rust:#e0652e;--tox:#7dff5a;--c0:#9aa3a0;--c1:#62c45c;--c2:#4f93f2;--c3:#b064ee;--c4:#f2b62c}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+button,a,.it,.cs,.tile,.fd,.reel,.bnav,.sideb,svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,a{touch-action:manipulation}
+button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
+button:not(:disabled):active,.sideb a:active,.bnav a:active{transform:scale(.96)}
+button,.sideb a,.bnav a{transition:transform .12s ease}
 html,body{margin:0}
 html{scroll-padding-top:150px}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
