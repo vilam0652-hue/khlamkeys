@@ -446,6 +446,21 @@ function auth(b, ip) {
   return { token, guest, state: pub(u.S), me: meInfo(u), cfg: cfg() };
 }
 
+/* ---------- защита: лимиты запросов ---------- */
+// ведро токенов: burst запросов сразу, потом rate в секунду
+const BUCKETS = new Map();
+function allow(key, burst, rate) {
+  const now = Date.now(); let b = BUCKETS.get(key);
+  if (!b) { b = { t: burst, at: now }; BUCKETS.set(key, b); }
+  b.t = Math.min(burst, b.t + (now - b.at) / 1000 * rate); b.at = now;
+  if (b.t < 1) return false; b.t -= 1; return true;
+}
+setInterval(() => { const old = Date.now() - 600e3; for (const [k, b] of BUCKETS) if (b.at < old) BUCKETS.delete(k); }, 300e3);
+const SESSION_TTL = 180 * DAY;
+setInterval(() => { try { db.prepare('DELETE FROM sessions WHERE created < ?').run(Date.now() - SESSION_TTL); } catch (e) { } }, 6 * 3600e3);
+const LOCKS = new Set(); // одно действие игрока за раз: защита от гонок двойным кликом и скриптами
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' data:; connect-src 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; base-uri 'none'; form-action 'self'";
+
 /* ---------- HTTP ---------- */
 const json = (res, o, code = 200) => { const s = JSON.stringify(o); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(s); };
 function readBody(req) {
@@ -457,30 +472,40 @@ function readBody(req) {
   });
 }
 const clientIp = req => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
-const sessionUid = req => { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); const r = m && Q.sesGet.get(m[1]); return r ? r.uid : null; };
+Q.sesGet = db.prepare('SELECT uid FROM sessions WHERE token=? AND created>?');
+const sesUid = t => { const r = t && Q.sesGet.get(String(t).slice(0, 64), Date.now() - SESSION_TTL); return r ? r.uid : null; };
+const sessionUid = req => { const m = /^Bearer (.+)$/.exec(req.headers.authorization || ''); return m ? sesUid(m[1]) : null; };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname;
     res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('referrer-policy', 'no-referrer');
+    const ip = clientIp(req);
+    if (p.startsWith('/api/') && !allow('ip:' + ip, 120, 40)) { res.writeHead(429, { 'retry-after': '2' }); return res.end(); }
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
       const html = fs.readFileSync(path.join(ROOT, 'index.html'));
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(html);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP }); return res.end(html);
     }
     if (p === '/api/ping') return json(res, { ok: true });
     if (p === '/app.apk') { res.writeHead(302, { location: APK_URL }); return res.end(); }
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (p === '/api/events' && req.method === 'GET') {
-      const r = Q.sesGet.get(url.searchParams.get('token') || ''); if (!r) { res.writeHead(401); return res.end(); }
+      const uid = sesUid(url.searchParams.get('token')); if (!uid) { res.writeHead(401); return res.end(); }
+      const mine = [...CLIENTS].filter(c => c.uid === uid); if (mine.length >= 4) { try { mine[0].res.end(); } catch (e) { } CLIENTS.delete(mine[0]); }
+      const r = { uid };
       res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
       const c = { res, uid: r.uid }; CLIENTS.add(c);
       write(c, { t: 'hello', feed: FEED, online: onlineCount(), lobby: lobbyPub(), cr: crPub(), now: Date.now() });
       req.on('close', () => CLIENTS.delete(c)); return;
     }
-    if (req.method === 'POST' && p === '/api/auth') return json(res, auth(await readBody(req), clientIp(req)));
+    if (req.method === 'POST' && p === '/api/auth') { if (!allow('auth:' + ip, 10, 0.2)) return json(res, { err: 'Слишком много входов, подожди минуту' }); return json(res, auth(await readBody(req), ip)); }
     if (req.method === 'POST' && p === '/api/act') {
       const uid = sessionUid(req); const u = uid && load(uid); if (!u) return json(res, { relogin: true });
-      const b = await readBody(req); if (!b || typeof b.a !== 'string') return json(res, { err: 'Неверный запрос' });
-      return json(res, await onAct(u, b));
+      if (!allow('u:' + uid, 20, 8)) return json(res, { err: 'Слишком быстро. Подожди секунду' });
+      const b = await readBody(req); if (!b || typeof b !== 'object' || typeof b.a !== 'string') return json(res, { err: 'Неверный запрос' });
+      if (b.a === 'top' || b.a === 'sync') return json(res, await onAct(u, b));
+      if (LOCKS.has(uid)) return json(res, { err: 'Подожди, прошлое действие ещё выполняется' });
+      LOCKS.add(uid); try { return json(res, await onAct(u, b)); } finally { LOCKS.delete(uid); }
     }
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Не найдено');
   } catch (e) {
