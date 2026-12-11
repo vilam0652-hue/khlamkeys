@@ -2,7 +2,8 @@
 # Хламкейс: установка и обновление на Ubuntu 24.04 одной командой:
 #   curl -fsSL https://raw.githubusercontent.com/vilam0652-hue/khlamkeys/main/server/install.sh | sudo bash
 # Повторный запуск обновляет игру до свежей версии и сохраняет базу и настройки.
-# Без вопросов: curl ... | sudo DOMAIN=game.example.ru BOT_TOKEN=... CHANNEL=mychannel bash
+# Без вопросов: curl ... | sudo DOMAIN=game.example.ru HTTPS_PORT=8443 bash
+# С Telegram-ботом: curl ... | sudo WITH_TG=1 bash
 set -euo pipefail
 
 REPO="https://github.com/vilam0652-hue/khlamkeys.git"
@@ -29,9 +30,11 @@ ask() { # ask VAR "вопрос" [default] [secret]
 }
 
 # старые настройки при обновлении
-OLD_DOMAIN=""; OLD_TOKEN=""; OLD_CHANNEL=""; OLD_PORT=""
+OLD_URL=""; OLD_DOMAIN=""; OLD_HPORT=""; OLD_TOKEN=""; OLD_CHANNEL=""; OLD_PORT=""
 if [ -f "$ENVF" ]; then
-  OLD_DOMAIN=$(sed -n 's#^PUBLIC_URL=https://##p' "$ENVF")
+  OLD_URL=$(sed -n 's/^PUBLIC_URL=//p' "$ENVF")
+  OLD_DOMAIN=$(printf '%s' "$OLD_URL" | sed -E 's#^https?://##; s#:[0-9]+$##')
+  OLD_HPORT=$(printf '%s' "$OLD_URL" | sed -nE 's#^https?://[^:]+:([0-9]+)$#\1#p')
   OLD_TOKEN=$(sed -n 's/^BOT_TOKEN=//p' "$ENVF")
   OLD_CHANNEL=$(sed -n 's/^CHANNEL=//p' "$ENVF")
   OLD_PORT=$(sed -n 's/^PORT=//p' "$ENVF")
@@ -53,7 +56,7 @@ DOMAIN=$(printf '%s' "$DOMAIN" | sed -E 's#^https?://##; s#/.*$##' | tr 'A-Z' 'a
 [ -n "$DOMAIN" ] || die "не удалось определить адрес сервера, укажи DOMAIN"
 
 if [ -z "${BOT_TOKEN:-}" ] && [ -n "$OLD_TOKEN" ]; then BOT_TOKEN=$OLD_TOKEN; fi
-if [ -z "${BOT_TOKEN:-}" ]; then
+if [ -z "${BOT_TOKEN:-}" ] && [ "${WITH_TG:-}" = 1 ]; then
   echo
   echo "Токен Telegram-бота от @BotFather (ввод скрыт). Enter — без бота: игра будет работать как сайт."
   ask BOT_TOKEN "Токен бота" "" secret
@@ -67,13 +70,20 @@ if [ -n "${BOT_TOKEN:-}" ] && [ -z "${CHANNEL:-}" ]; then
 fi
 CHANNEL=$(printf '%s' "${CHANNEL:-}" | sed -E 's#^https?://t\.me/##; s#^@##')
 
-# порты 80 и 443 нужны Caddy для HTTPS
-for p in 80 443; do
-  who=$(ss -ltnpH "sport = :$p" 2>/dev/null | grep -o 'users:(("[^"]*' | head -1 | cut -d'"' -f2 || true)
-  if [ -n "$who" ] && [ "$who" != "caddy" ]; then
-    die "порт $p занят программой «$who». Останови её (например: systemctl disable --now $who) и запусти установку ещё раз."
-  fi
-done
+# Публичный порт: 443, а если он занят другой программой — 8443 или любой свободный.
+# Сертификат Let's Encrypt выдаётся через порт 80; если и он занят — работаем по http.
+owner() { ss -ltnpH "sport = :$1" 2>/dev/null | grep -o 'users:(("[^"]*' | head -1 | cut -d'"' -f2 || true; }
+freep() { local w; w=$(owner "$1"); [ -z "$w" ] || [ "$w" = caddy ]; }
+HPORT=${HTTPS_PORT:-${OLD_HPORT:-}}
+if [ -z "$HPORT" ]; then
+  if freep 443; then HPORT=443
+  elif freep 8443; then HPORT=8443
+  else HPORT=$(shuf -i 20000-60999 -n 1); while ! freep "$HPORT"; do HPORT=$(shuf -i 20000-60999 -n 1); done; fi
+fi
+freep "$HPORT" || die "порт $HPORT занят программой «$(owner "$HPORT")». Укажи другой, например: HTTPS_PORT=9443"
+if freep 80; then SCHEME=https; else SCHEME=http; warn "Порт 80 занят ($(owner 80)): сертификат не получить, игра будет работать по http."; fi
+if [ "$HPORT" = 443 ] && [ "$SCHEME" = https ]; then URL="https://$DOMAIN"; else URL="$SCHEME://$DOMAIN:$HPORT"; fi
+echo "Адрес игры будет: $URL"
 
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
   say "Ставлю Node.js 24"
@@ -95,7 +105,8 @@ busy() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q .; }
 APORT=${APP_PORT:-${OLD_PORT:-38471}}
 systemctl stop $SVC 2>/dev/null || true
 while busy "$APORT"; do APORT=$(shuf -i 20000-60999 -n 1); done
-echo "Внутренний порт игры: $APORT (наружу не открывается, снаружи только 80/443 через Caddy)"
+while [ "$APORT" = "$HPORT" ] || busy "$APORT"; do APORT=$(shuf -i 20000-60999 -n 1); done
+echo "Внутренний порт игры: $APORT (наружу не открывается)"
 
 say "Скачиваю игру в $APP"
 id khlam >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin khlam
@@ -110,7 +121,7 @@ umask 077
 cat > "$ENVF" <<EOF
 PORT=$APORT
 HOST=127.0.0.1
-PUBLIC_URL=https://$DOMAIN
+PUBLIC_URL=$URL
 BOT_TOKEN=${BOT_TOKEN:-}
 CHANNEL=$CHANNEL
 DATA_DIR=$DATA
@@ -146,9 +157,27 @@ EOF
 say "Настраиваю Caddy для $DOMAIN"
 CF=/etc/caddy/Caddyfile
 if [ -f "$CF" ] && ! grep -q '# khlamkeys' "$CF"; then cp "$CF" "$CF.bak.$(date +%s)"; fi
+if [ "$SCHEME" = http ]; then
+  SITE="{
+	auto_https off
+}
+http://$DOMAIN:$HPORT {"
+elif [ "$HPORT" = 443 ]; then
+  SITE="$DOMAIN {"
+else
+  SITE="{
+	https_port $HPORT
+}
+$DOMAIN:$HPORT {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}"
+fi
 cat > "$CF" <<EOF
 # khlamkeys
-$DOMAIN {
+$SITE
 	encode gzip
 	reverse_proxy 127.0.0.1:$APORT
 }
@@ -156,7 +185,7 @@ EOF
 caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || die "Caddy не принял конфиг $CF"
 
 if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
-  ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
+  ufw allow 80/tcp >/dev/null; ufw allow "$HPORT"/tcp >/dev/null
 fi
 
 systemctl daemon-reload
@@ -172,14 +201,15 @@ for i in $(seq 1 20); do
 done
 [ -n "$ok" ] || { journalctl -u $SVC -n 30 --no-pager; die "сервер игры не запустился"; }
 for i in $(seq 1 30); do
-  if curl -fsS --max-time 5 "https://$DOMAIN/api/ping" >/dev/null 2>&1; then ok=2; break; fi
+  if curl -fsS --max-time 5 "$URL/api/ping" >/dev/null 2>&1; then ok=2; break; fi
   sleep 2
 done
 
 echo
-if [ "$ok" = 2 ]; then printf '\033[1;32mГотово! Игра работает: https://%s\033[0m\n' "$DOMAIN"
-else warn "Игра запущена, но HTTPS для $DOMAIN ещё не готов. Проверь, что домен смотрит на этот сервер и порты 80/443 открыты у хостера. Логи: journalctl -u caddy -n 50"; fi
+if [ "$ok" = 2 ]; then printf '\033[1;32mГотово! Игра работает: %s\033[0m\n' "$URL"
+else warn "Игра запущена, но $URL пока не открывается. Проверь, что у хостера открыты порты 80 и $HPORT. Логи: journalctl -u caddy -n 50"; fi
 BOTNAME=$(journalctl -u $SVC -n 50 --no-pager 2>/dev/null | grep -o 'Бот @[A-Za-z0-9_]*' | tail -1 | cut -d@ -f2 || true)
 [ -n "$BOTNAME" ] && echo "Бот: https://t.me/$BOTNAME (кнопка «Играть» уже настроена)"
-echo "APK для Android: https://$DOMAIN/app.apk"
+echo "APK для Android: $URL/app.apk"
+echo "Пришли этот адрес Claude, чтобы приложение подключилось к серверу: $URL"
 echo "Обновить игру: запусти эту же команду ещё раз. Логи: journalctl -u $SVC -f"

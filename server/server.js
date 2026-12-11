@@ -41,7 +41,7 @@ const TASKS = [
   { id: 'ref1', n: 'Пригласи друга', g: 1, rw: 300 },
   { id: 'ref5', n: 'Пригласи 5 друзей', g: 5, rw: 2000 },
   { id: 'ref20', n: 'Пригласи 20 друзей', g: 20, rw: 10000 }];
-const taskOn = t => (t.id !== 'sub' || (CHANNEL && BOT_TOKEN)) && (t.id !== 'bot' || BOT_TOKEN);
+const taskOn = t => (!t.tg || BOT_TOKEN) && (t.id !== 'sub' || CHANNEL);
 
 /* ---------- утилиты ---------- */
 const rand = () => crypto.randomInt(0, 0x100000000) / 0x100000000;
