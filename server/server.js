@@ -696,10 +696,10 @@ const server = http.createServer(async (req, res) => {
       const html = indexHtml();
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP }); return res.end(html);
     }
-    if (req.method === 'GET' && /^\/img\/[a-z0-9-]+\.webp$/.test(p)) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/img\/[a-z0-9-]+\.(webp|png)$/.test(p)) {
       const f = path.join(ROOT, p);
       if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'public, max-age=86400' }); return res.end(staticFile(f));
+      res.writeHead(200, { 'content-type': p.endsWith('.png') ? 'image/png' : 'image/webp', 'cache-control': 'public, max-age=86400' }); return res.end(req.method === 'HEAD' ? undefined : staticFile(f));
     }
     if (p === '/api/ping') return json(res, { ok: true });
     if (p === '/app.apk') { res.writeHead(302, { location: APK_URL }); return res.end(); }
