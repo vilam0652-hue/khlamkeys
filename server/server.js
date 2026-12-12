@@ -474,6 +474,12 @@ setInterval(() => { try { db.prepare('DELETE FROM sessions WHERE created < ?').r
 const LOCKS = new Set(); // одно действие игрока за раз: защита от гонок двойным кликом и скриптами
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' data:; connect-src 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; base-uri 'none'; form-action 'self'";
 
+const STATIC = new Map();
+function staticFile(f) {
+  const m = fs.statSync(f).mtimeMs, c = STATIC.get(f);
+  if (c && c.m === m) return c.buf;
+  const buf = fs.readFileSync(f); STATIC.set(f, { m, buf }); return buf;
+}
 let HTML = null;
 function indexHtml() {
   const f = path.join(ROOT, 'index.html'), m = fs.statSync(f).mtimeMs;
@@ -505,6 +511,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
       const html = indexHtml();
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP }); return res.end(html);
+    }
+    if (req.method === 'GET' && /^\/img\/[a-z0-9-]+\.webp$/.test(p)) {
+      const f = path.join(ROOT, p);
+      if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'public, max-age=86400' }); return res.end(staticFile(f));
     }
     if (p === '/api/ping') return json(res, { ok: true });
     if (p === '/app.apk') { res.writeHead(302, { location: APK_URL }); return res.end(); }
