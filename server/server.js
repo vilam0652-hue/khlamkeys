@@ -91,7 +91,7 @@ function contractPick(T) {
   return rnd(ITEMS.slice().sort((a, b) => Math.abs(Math.log(a.v / t)) - Math.abs(Math.log(b.v / t))).slice(0, 3));
 }
 function pub(S) {
-  const o = { ...S }; delete o.ip; delete o.refBad; o.mn = S.mn ? { bet: S.mn.bet, n: S.mn.n, open: S.mn.open } : null;
+  const o = { ...S }; delete o.ip; delete o.lip; delete o.refBad; o.mn = S.mn ? { bet: S.mn.bet, n: S.mn.n, open: S.mn.open } : null;
   const y = dayStr(Date.now() - DAY); o.dailyReady = S.daily !== today(); o.dailyNext = S.daily === y || S.daily === today() ? (S.daily === today() ? S.streak : S.streak + 1) : 1;
   return o;
 }
@@ -104,13 +104,22 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT, tg INTEGE
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER, created INTEGER);
 CREATE TABLE IF NOT EXISTS bot_users(tg INTEGER PRIMARY KEY, ref INTEGER, started INTEGER);
 CREATE INDEX IF NOT EXISTS users_ref ON users(ref);`);
+for (const sql of ['ALTER TABLE users ADD COLUMN name_key TEXT', 'ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN ban_reason TEXT', 'ALTER TABLE users ADD COLUMN role TEXT', 'ALTER TABLE users ADD COLUMN seen INTEGER DEFAULT 0']) { try { db.exec(sql); } catch (e) { } }
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_namekey ON users(name_key);
+CREATE INDEX IF NOT EXISTS users_seen ON users(seen);
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, coins INTEGER, uses INTEGER, used INTEGER DEFAULT 0, until INTEGER, created INTEGER, by_uid INTEGER);
+CREATE TABLE IF NOT EXISTS ip_bans(ip TEXT PRIMARY KEY, until INTEGER, reason TEXT, uid INTEGER);
+CREATE TABLE IF NOT EXISTS admin_log(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, uid INTEGER, act TEXT, target INTEGER, info TEXT);`);
 const Q = {
   byId: db.prepare('SELECT * FROM users WHERE id=?'),
   byTg: db.prepare('SELECT id FROM users WHERE tg=?'),
   byGuest: db.prepare('SELECT id FROM users WHERE guest=?'),
   ins: db.prepare('INSERT INTO users(tg,guest,name,ref,created,state) VALUES(?,?,?,?,?,?)'),
   setName: db.prepare('UPDATE users SET name=? WHERE id=?'),
-  save: db.prepare('UPDATE users SET name=?,state=?,best_v=?,best=?,opened=?,lvl=?,inf=? WHERE id=?'),
+  save: db.prepare('UPDATE users SET name=?,state=?,best_v=?,best=?,opened=?,lvl=?,inf=?,seen=? WHERE id=?'),
+  byKey: db.prepare('SELECT id FROM users WHERE name_key=?'),
+  setNameKey: db.prepare('UPDATE users SET name=?,name_key=? WHERE id=?'),
   setActive: db.prepare('UPDATE users SET active=1 WHERE id=?'),
   refCount: db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(active),0) AS a FROM users WHERE ref=?'),
   sesIns: db.prepare('INSERT INTO sessions(token,uid,created) VALUES(?,?,?)'),
@@ -119,9 +128,9 @@ const Q = {
   botGet: db.prepare('SELECT * FROM bot_users WHERE tg=?'),
   botIns: db.prepare('INSERT INTO bot_users(tg,ref,started) VALUES(?,?,?) ON CONFLICT(tg) DO NOTHING'),
   top: {
-    best: db.prepare('SELECT id,name,lvl,opened,best,best_v FROM users WHERE inf=0 ORDER BY best_v DESC, id LIMIT 30'),
-    opened: db.prepare('SELECT id,name,lvl,opened,best,best_v FROM users WHERE inf=0 ORDER BY opened DESC, id LIMIT 30'),
-    lvl: db.prepare('SELECT id,name,lvl,opened,best,best_v FROM users WHERE inf=0 ORDER BY lvl DESC, opened DESC, id LIMIT 30')
+    best: db.prepare('SELECT id,name,lvl,opened,best,best_v FROM users WHERE inf=0 AND banned<? ORDER BY best_v DESC, id LIMIT 30'),
+    opened: db.prepare('SELECT id,name,lvl,opened,best,best_v FROM users WHERE inf=0 AND banned<? ORDER BY opened DESC, id LIMIT 30'),
+    lvl: db.prepare('SELECT id,name,lvl,opened,best,best_v FROM users WHERE inf=0 AND banned<? ORDER BY lvl DESC, opened DESC, id LIMIT 30')
   }
 };
 const USERS = new Map();
@@ -129,20 +138,54 @@ function load(id) {
   if (USERS.has(id)) return USERS.get(id);
   const r = Q.byId.get(id); if (!r) return null;
   let st = {}; try { st = JSON.parse(r.state || '{}'); } catch (e) { }
-  const u = { id: r.id, tg: r.tg, name: r.name || ('Игрок ' + r.id), ref: r.ref, active: r.active, S: Object.assign(blank(), st) };
+  const u = { id: r.id, tg: r.tg, name: r.name || ('Игрок ' + r.id), ref: r.ref, active: r.active, role: r.role || '', banned: r.banned || 0, banReason: r.ban_reason || '', S: Object.assign(blank(), st) };
   USERS.set(id, u); return u;
 }
-function persist(u) { const S = u.S; Q.save.run(u.name, JSON.stringify(S), Math.round(S.bestV || 0), S.best || null, S.opened, S.lvl, S.inf ? 1 : 0, u.id); }
+function persist(u) { const S = u.S; Q.save.run(u.name, JSON.stringify(S), Math.round(S.bestV || 0), S.best || null, S.opened, S.lvl, S.inf ? 1 : 0, Date.now(), u.id); }
 function createUser(tg, guest, name, ref, ip) {
   const S = fresh(); S.ip = ipKey(ip); if (ref) S.bal += REF_WELCOME;
   const r = Q.ins.run(tg, guest, name, ref, Date.now(), JSON.stringify(S));
   const id = Number(r.lastInsertRowid);
-  if (!name) { Q.setName.run('Игрок ' + id, id); }
+  if (!name || !trySetName(id, name)) Q.setName.run('Игрок ' + id, id);
   return id;
 }
+/* ---------- имена, роли, баны ---------- */
+// ключ имени: регистр, похожие русские/латинские буквы, 0/O, 1/l/I и разделители считаются одинаковыми
+const LOOK = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'l', 'ї': 'l', 'i': 'l', '1': 'l', '|': 'l', '0': 'o', 'з': '3', 'ч': '4', 'б': '6' };
+const nameKey = n => [...String(n || '').normalize('NFKC').toLowerCase()].map(ch => LOOK[ch] || ch).join('').replace(/[^\p{L}\p{N}]/gu, '');
+const RESERVED = ['admin', 'админ', 'администратор', 'модер', 'moder', 'support', 'поддержка', 'хламкейс', 'khlamkeys', 'система', 'system'].map(nameKey);
+const DEF_KEY = nameKey('Игрок');
+const reservedName = k => RESERVED.some(r => k.includes(r)) || (k.startsWith(DEF_KEY) && /^\d*$/.test(k.slice(DEF_KEY.length)));
+function trySetName(id, nm) { const k = nameKey(nm); if (k.length < 2 || reservedName(k)) return false; const ex = Q.byKey.get(k); if (ex && ex.id !== id) return false; try { Q.setNameKey.run(nm, k, id); return true; } catch (e) { return false; } }
+function claimName(u, nm, force) {
+  nm = cleanName(nm); const k = nameKey(nm);
+  if (nm.length < 2 || k.length < 2) return 'Имя от 2 до 18 символов, нужны буквы или цифры';
+  if (!force && reservedName(k)) return 'Такое имя брать нельзя';
+  const ex = Q.byKey.get(k); if (ex && ex.id !== u.id) return 'Это имя уже занято другим игроком';
+  try { Q.setNameKey.run(nm, k, u.id); } catch (e) { return 'Это имя уже занято другим игроком'; }
+  u.name = nm; return null;
+}
+// один раз: закрепить уже существующие имена за теми, кто взял их первым
+if (!db.prepare("SELECT 1 FROM meta WHERE k='names1'").get()) {
+  for (const r of db.prepare('SELECT id,name FROM users WHERE name_key IS NULL ORDER BY id').all()) if (r.name) trySetName(r.id, r.name);
+  db.prepare("INSERT INTO meta(k,v) VALUES('names1','1')").run();
+}
+const ADMIN_NAME = (ENV.ADMIN_NAME || 'Cuci45609').trim();
+if (ADMIN_NAME && !db.prepare("SELECT 1 FROM users WHERE role='admin' LIMIT 1").get()) {
+  const r = Q.byKey.get(nameKey(ADMIN_NAME));
+  if (r) { db.prepare("UPDATE users SET role='admin' WHERE id=?").run(r.id); log('Администратор назначен: игрок ' + r.id); }
+}
+const FOREVER = 9e15;
+const isBanned = u => u.banned > Date.now();
+const banMsg = u => 'Аккаунт заблокирован' + (u.banned < FOREVER ? ' до ' + new Date(u.banned).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + ' (МСК)' : ' навсегда') + (u.banReason ? '. Причина: ' + u.banReason : '');
+Q.ipBan = db.prepare('SELECT * FROM ip_bans WHERE ip=? AND until>?');
+const metaGet = k => { const r = db.prepare('SELECT v FROM meta WHERE k=?').get(k); try { return r ? JSON.parse(r.v) : null; } catch (e) { return null; } };
+const metaSet = (k, v) => db.prepare('INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, JSON.stringify(v));
+const annNow = () => { const a = metaGet('ann'); return a && a.text && (!a.until || a.until > Date.now()) ? a : null; };
+
 let BOT = '';
 const refLink = id => BOT ? `https://t.me/${BOT}?start=r${id}` : PUBLIC_URL ? `${PUBLIC_URL}/?ref=${id}` : '';
-function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
+function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, role: u.role || '', tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
 const cfg = () => ({ bot: BOT, channel: CHANNEL, apk: '/app.apk', tasks: TASKS.filter(taskOn), daily: DAILY, welcome: REF_WELCOME, refBonus: REF_ACTIVE, refOpens: ACTIVE_OPENS });
 function refCheck(u) {
   if (!u.ref || u.active || u.S.refBad || u.S.opened < ACTIVE_OPENS) return;
@@ -383,13 +426,21 @@ const H = {
   dclaim(u, b) { const S = u.S, q = DQ.find(x => x.id === b.q); if (!q || S.dq.includes(q.id) || (S.ds[q.id] || 0) < q.g) return { err: 'Задание ещё не выполнено' }; S.dq.push(q.id); S.bal += q.rw; return { rw: q.rw }; },
   promo(u, b) {
     const S = u.S, code = String(b.code || '').trim().toUpperCase().replace(/Ё/g, 'Е').replace(/\s+/g, '').slice(0, 40), p = PROMOS[code];
-    if (!p) return { err: 'Такого промокода нет.' };
+    if (!p) {
+      const dp = Q.promoGet.get(code);
+      if (!dp || (dp.until && dp.until < Date.now())) return { err: 'Такого промокода нет.' };
+      if (S.codes.includes(code)) return { err: 'Этот промокод уже использован.' };
+      if (dp.uses && dp.used >= dp.uses) return { err: 'Промокод закончился: его уже активировали все, кто успел.' };
+      Q.promoUse.run(code); S.bal += dp.coins; S.codes.push(code);
+      return { t: '+' + dp.coins.toLocaleString('ru-RU') + ' монет' };
+    }
     if (p.add && S.codes.includes(code)) return { err: 'Этот промокод уже использован.' };
     if (p.inf) S.inf = true; if (p.add) S.bal += p.add; if (!S.codes.includes(code)) S.codes.push(code);
     return { t: p.t };
   },
   inf(u, b) { const S = u.S; if (!S.codes.includes('МУСОРКОРОЛЬ')) return { err: 'Нет такого режима' }; S.inf = !!b.on; return {}; },
-  name(u, b) { const nm = cleanName(b.name); if (nm.length < 2) return { err: 'Имя от 2 до 18 символов' }; u.name = nm; return {}; },
+  name(u, b) { const e = claimName(u, b.name, u.role === 'admin'); return e ? { err: e } : {}; },
+  adm(u, b) { return admin(u, b); },
   daily(u) {
     const S = u.S, t = today(); if (S.daily === t) return { err: 'Сегодня награда уже получена' };
     S.streak = S.daily === dayStr(Date.now() - DAY) ? S.streak + 1 : 1; S.daily = t;
@@ -409,10 +460,139 @@ const H = {
   },
   top(u, b) {
     const k = ['best', 'opened', 'lvl'].includes(b.s) ? b.s : 'best';
-    const rows = Q.top[k].all().map(r => ({ nm: r.name || ('Игрок ' + r.id), lvl: r.lvl, opened: r.opened, b: r.best, bv: r.best_v, me: r.id === u.id ? 1 : 0 }));
+    const rows = Q.top[k].all(Date.now()).map(r => ({ nm: r.name || ('Игрок ' + r.id), lvl: r.lvl, opened: r.opened, b: r.best, bv: r.best_v, me: r.id === u.id ? 1 : 0 }));
     return { rows };
   }
 };
+/* ---------- админка ---------- */
+Object.assign(Q, {
+  promoGet: db.prepare('SELECT * FROM promos WHERE code=?'),
+  promoUse: db.prepare('UPDATE promos SET used=used+1 WHERE code=?'),
+  promoIns: db.prepare('INSERT INTO promos(code,coins,uses,used,until,created,by_uid) VALUES(?,?,?,0,?,?,?) ON CONFLICT(code) DO UPDATE SET coins=excluded.coins,uses=excluded.uses,until=excluded.until'),
+  promoList: db.prepare('SELECT * FROM promos ORDER BY created DESC LIMIT 100'),
+  promoDel: db.prepare('DELETE FROM promos WHERE code=?'),
+  logIns: db.prepare('INSERT INTO admin_log(at,uid,act,target,info) VALUES(?,?,?,?,?)'),
+  logList: db.prepare('SELECT l.*, u.name AS who, t.name AS tname FROM admin_log l LEFT JOIN users u ON u.id=l.uid LEFT JOIN users t ON t.id=l.target ORDER BY l.id DESC LIMIT 100'),
+  setBan: db.prepare('UPDATE users SET banned=?, ban_reason=? WHERE id=?'),
+  setRole: db.prepare('UPDATE users SET role=? WHERE id=?'),
+  ipBanIns: db.prepare('INSERT INTO ip_bans(ip,until,reason,uid) VALUES(?,?,?,?) ON CONFLICT(ip) DO UPDATE SET until=excluded.until,reason=excluded.reason,uid=excluded.uid'),
+  ipBanDelUid: db.prepare('DELETE FROM ip_bans WHERE uid=?')
+});
+const ROW = 'id,name,lvl,opened,best_v,banned,role,created,seen,inf,tg';
+const LIST = {
+  recent: db.prepare(`SELECT ${ROW} FROM users ORDER BY seen DESC, id DESC LIMIT 40`),
+  fresh: db.prepare(`SELECT ${ROW} FROM users ORDER BY id DESC LIMIT 40`),
+  banned: db.prepare(`SELECT ${ROW} FROM users WHERE banned>? ORDER BY banned DESC LIMIT 100`),
+  staff: db.prepare(`SELECT ${ROW} FROM users WHERE role IN ('admin','mod') ORDER BY id`),
+  rich: db.prepare(`SELECT ${ROW} FROM users WHERE banned<? ORDER BY best_v DESC LIMIT 40`),
+  find: db.prepare(`SELECT ${ROW} FROM users WHERE name LIKE ? ESCAPE '\\' OR name_key LIKE ? ESCAPE '\\' ORDER BY seen DESC LIMIT 40`)
+};
+const STARTED = Date.now();
+const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const rowPub = r => ({ id: r.id, name: r.name, lvl: r.lvl, opened: r.opened, bv: r.best_v, banned: r.banned > Date.now() ? r.banned : 0, role: r.role || '', created: r.created, seen: r.seen, inf: !!r.inf, tg: !!r.tg, on: [...CLIENTS].some(c => c.uid === r.id) });
+const RANK = { '': 0, mod: 1, admin: 2 };
+const kick = uid => { for (const c of [...CLIENTS]) if (c.uid === uid) { try { c.res.end(); } catch (e) { } CLIENTS.delete(c); } };
+function admin(u, b) {
+  if (!RANK[u.role]) return { err: 'Нет доступа' };
+  const op = String(b.op || ''), isAdm = u.role === 'admin', now = Date.now();
+  const ADMIN_ONLY = ['coins', 'item', 'role', 'ann', 'promoNew', 'promoDel', 'promoList', 'log', 'inf'];
+  if (ADMIN_ONLY.includes(op) && !isAdm) return { err: 'Это может только администратор' };
+  const audit = (act, target, info) => Q.logIns.run(now, u.id, act, target || null, info ? String(info).slice(0, 300) : null);
+  let t = null;
+  if (b.id != null) {
+    const id = int(b.id, 1, 1e12); t = id && load(id); if (!t) return { err: 'Игрок не найден' };
+    if (['ban', 'rename', 'kick', 'role', 'coins', 'item', 'inf'].includes(op) && t.id !== u.id && RANK[t.role] >= RANK[u.role] && !isAdm) return { err: 'Нельзя трогать равного или старшего по роли' };
+  }
+  const tell = (note) => { persist(t); sendTo(t.id, { t: 'state', state: pub(t.S), me: meInfo(t), note }); };
+  switch (op) {
+    case 'stats': {
+      const cnt = (sql, ...a) => Number(Object.values(db.prepare(sql).get(...a))[0] || 0);
+      let dbSize = 0; try { dbSize = fs.statSync(path.join(DATA_DIR, 'khlam.db')).size; } catch (e) { }
+      return { stats: {
+        users: cnt('SELECT COUNT(*) FROM users'), today: cnt('SELECT COUNT(*) FROM users WHERE created>=?', startOfDay()),
+        week: cnt('SELECT COUNT(*) FROM users WHERE created>=?', now - 7 * DAY), dau: cnt('SELECT COUNT(*) FROM users WHERE seen>=?', startOfDay()),
+        wau: cnt('SELECT COUNT(*) FROM users WHERE seen>=?', now - 7 * DAY), online: onlineCount(), conns: CLIENTS.size,
+        opened: cnt('SELECT COALESCE(SUM(opened),0) FROM users'), banned: cnt('SELECT COUNT(*) FROM users WHERE banned>?', now),
+        app: cnt("SELECT COUNT(*) FROM users WHERE state LIKE '%\"app\":1%'"), refs: cnt('SELECT COUNT(*) FROM users WHERE ref IS NOT NULL'),
+        battles: BATTLES.size, crash: CR.bets.length, uptime: now - STARTED, mem: Math.round(process.memoryUsage().rss / 1048576), db: dbSize
+      }, ann: annNow() };
+    }
+    case 'list': {
+      const q = String(b.q || '').trim().slice(0, 40);
+      let rows;
+      if (q) { const id = int(q.replace(/^#/, ''), 1, 1e12); const esc = x => x.replace(/[\\%_]/g, m => '\\' + m);
+        rows = LIST.find.all('%' + esc(q) + '%', '%' + esc(nameKey(q)) + '%'); if (id && !rows.some(r => r.id === id)) { const r = db.prepare(`SELECT ${ROW} FROM users WHERE id=?`).get(id); if (r) rows.unshift(r); } }
+      else { const f = LIST[b.f] ? b.f : 'recent'; rows = f === 'banned' || f === 'rich' ? LIST[f].all(now) : LIST[f].all(); }
+      return { rows: rows.map(rowPub) };
+    }
+    case 'user': {
+      if (!t) return { err: 'Игрок не найден' };
+      const S = t.S, r = Q.byId.get(t.id), c = Q.refCount.get(t.id);
+      return { user: { id: t.id, name: t.name, role: t.role, banned: isBanned(t) ? t.banned : 0, reason: t.banReason, created: r.created, seen: r.seen, tg: !!t.tg,
+        lvl: S.lvl, xp: S.xp, bal: Math.floor(S.bal), inf: !!S.inf, opened: S.opened, spent: Math.round(S.spent), earned: Math.round(S.earned), sold: S.sold,
+        inv: S.inv.length, invV: S.inv.reduce((a, x) => a + (byId[x.id] ? byId[x.id].v * (x.rad ? 2 : 1) : 0), 0), best: S.best, bestV: S.bestV,
+        battles: S.battles, bwins: S.bwins, crashes: S.crashes, streak: S.streak, refs: Number(c.n), active: Number(c.a), ref: t.ref, app: !!S.app,
+        codes: S.codes.slice(-20), log: S.log.slice(0, 12), on: [...CLIENTS].some(x => x.uid === t.id) } };
+    }
+    case 'ban': {
+      if (t.id === u.id) return { err: 'Себя забанить нельзя' };
+      const hours = int(b.hours, 0, 24 * 3650), reason = String(b.reason || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 120);
+      if (hours == null) return { err: 'Неверный срок' };
+      const until = hours ? now + hours * 3600e3 : FOREVER;
+      t.banned = until; t.banReason = reason; Q.setBan.run(until, reason, t.id);
+      if (b.ip && t.S.lip) Q.ipBanIns.run(t.S.lip, until, reason, t.id);
+      sendTo(t.id, { t: 'ban', msg: banMsg(t) }); setTimeout(() => kick(t.id), 300);
+      audit('ban', t.id, (hours ? hours + ' ч' : 'навсегда') + (b.ip ? ' + IP' : '') + (reason ? ': ' + reason : ''));
+      return { ok: 'Игрок ' + t.name + ' заблокирован' };
+    }
+    case 'unban': {
+      t.banned = 0; t.banReason = ''; Q.setBan.run(0, null, t.id); Q.ipBanDelUid.run(t.id);
+      audit('unban', t.id); return { ok: 'Игрок ' + t.name + ' разблокирован' };
+    }
+    case 'kick': { kick(t.id); audit('kick', t.id); return { ok: 'Соединение игрока закрыто' }; }
+    case 'rename': {
+      const nm = String(b.name || '').trim();
+      if (!nm) { Q.setNameKey.run('Игрок ' + t.id, null, t.id); t.name = 'Игрок ' + t.id; }
+      else { const e = claimName(t, nm, true); if (e) return { err: e }; }
+      tell('Администратор изменил твоё имя на «' + t.name + '»'); audit('rename', t.id, t.name); return { ok: 'Имя изменено: ' + t.name };
+    }
+    case 'coins': {
+      const d = int(b.delta, -1e8, 1e8); if (!d) return { err: 'Укажи число монет, например 500 или -500' };
+      t.S.bal = Math.max(0, t.S.bal + d); tell(d > 0 ? 'Администратор начислил тебе ' + d.toLocaleString('ru-RU') + ' монет' : 'Администратор списал ' + (-d).toLocaleString('ru-RU') + ' монет');
+      audit('coins', t.id, (d > 0 ? '+' : '') + d); return { ok: 'Баланс: ' + Math.floor(t.S.bal).toLocaleString('ru-RU') };
+    }
+    case 'item': {
+      const it = byId[b.item]; if (!it || !Object.hasOwn(byId, b.item)) return { err: 'Нет такого предмета' };
+      gain(t.S, it, !!b.rad); tell('Администратор подарил тебе: ' + it.n + (b.rad ? ' (радиоактивный)' : ''));
+      audit('item', t.id, it.n + (b.rad ? ' ×2' : '')); return { ok: 'Выдано: ' + it.n };
+    }
+    case 'inf': { t.S.inf = !!b.on; tell(b.on ? 'Включены бесконечные монеты' : 'Бесконечные монеты выключены'); audit('inf', t.id, b.on ? 'вкл' : 'выкл'); return { ok: 'Готово' }; }
+    case 'role': {
+      const role = ['admin', 'mod', ''].includes(b.role) ? b.role : null; if (role == null) return { err: 'Неверная роль' };
+      if (t.id === u.id) return { err: 'Свою роль менять нельзя' };
+      t.role = role; Q.setRole.run(role || null, t.id); tell(role ? 'Тебе выдана роль: ' + (role === 'admin' ? 'администратор' : 'модератор') : 'Роль снята');
+      audit('role', t.id, role || 'игрок'); return { ok: 'Роль изменена' };
+    }
+    case 'ann': {
+      const text = String(b.text || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200), hours = int(b.hours, 0, 24 * 30) || 0;
+      const a = text ? { text, at: now, until: hours ? now + hours * 3600e3 : 0 } : null;
+      metaSet('ann', a); broadcast({ t: 'ann', ann: a }); audit('ann', null, text || 'снято'); return { ok: text ? 'Объявление показано всем' : 'Объявление снято', ann: a };
+    }
+    case 'promoList': return { promos: Q.promoList.all() };
+    case 'promoNew': {
+      const code = String(b.code || '').trim().toUpperCase().replace(/Ё/g, 'Е').replace(/\s+/g, '');
+      if (!/^[A-ZА-Я0-9]{3,24}$/.test(code)) return { err: 'Код: 3–24 буквы или цифры, без пробелов' };
+      if (PROMOS[code]) return { err: 'Такой код уже есть в игре' };
+      const coins = int(b.coins, 1, 1e7), uses = int(b.uses, 0, 1e6) || 0, hours = int(b.hours, 0, 24 * 365) || 0;
+      if (!coins) return { err: 'Награда: от 1 до 10 000 000 монет' };
+      Q.promoIns.run(code, coins, uses, hours ? now + hours * 3600e3 : 0, now, u.id);
+      audit('promo', null, code + ' +' + coins + (uses ? ' ×' + uses : '')); return { ok: 'Промокод ' + code + ' создан', promos: Q.promoList.all() };
+    }
+    case 'promoDel': { Q.promoDel.run(String(b.code || '')); audit('promoDel', null, b.code); return { ok: 'Промокод удалён', promos: Q.promoList.all() }; }
+    case 'log': return { log: Q.logList.all().map(l => ({ at: l.at, who: l.who, act: l.act, target: l.target, tname: l.tname, info: l.info })) };
+  }
+  return { err: 'Неизвестная команда' };
+}
 async function onAct(u, b) {
   checkDay(u.S);
   const fn = Object.prototype.hasOwnProperty.call(H, b.a) && H[b.a]; if (!fn) return { err: 'Неизвестное действие' };
@@ -425,6 +605,7 @@ async function onAct(u, b) {
 const GUEST_RATE = new Map();
 function auth(b, ip) {
   let uid = null, ref = null;
+  const ib = Q.ipBan.get(ipKey(ip), Date.now()); if (ib) { const m = 'Вход с этого адреса заблокирован' + (ib.reason ? '. Причина: ' + ib.reason : ''); return { err: m, banned: m }; }
   const tgd = checkInit(String(b.initData || ''));
   const refRaw = String((tgd && tgd.start) || b.ref || '').replace(/^r/, ''), refId = int(refRaw, 1, 1e12);
   if (tgd && tgd.user && tgd.user.id) {
@@ -447,7 +628,10 @@ function auth(b, ip) {
       var guest = secret;
     }
   }
-  const u = load(uid), token = newId(24); Q.sesIns.run(token, uid, Date.now());
+  const u = load(uid);
+  if (isBanned(u)) return { err: banMsg(u), banned: banMsg(u) };
+  const token = newId(24); Q.sesIns.run(token, uid, Date.now());
+  u.S.lip = ipKey(ip);
   Q.sesTrim.run(uid, uid);
   if (b.app && !u.S.app) { u.S.app = 1; persist(u); }
   checkDay(u.S);
@@ -522,17 +706,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (p === '/api/events' && req.method === 'GET') {
       const uid = sesUid(url.searchParams.get('token')); if (!uid) { res.writeHead(401); return res.end(); }
+      { const bu = load(uid); if (bu && isBanned(bu)) { res.writeHead(403); return res.end(); } }
       const mine = [...CLIENTS].filter(c => c.uid === uid); if (mine.length >= 4) { try { mine[0].res.end(); } catch (e) { } CLIENTS.delete(mine[0]); }
       if (CLIENTS.size >= 5000) { res.writeHead(503); return res.end(); }
       const r = { uid };
       res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
       const c = { res, uid: r.uid }; CLIENTS.add(c);
-      write(c, { t: 'hello', feed: FEED, online: onlineCount(), lobby: lobbyPub(), cr: crPub(), now: Date.now() });
+      write(c, { t: 'hello', ann: annNow(), feed: FEED, online: onlineCount(), lobby: lobbyPub(), cr: crPub(), now: Date.now() });
       req.on('close', () => CLIENTS.delete(c)); return;
     }
     if (req.method === 'POST' && p === '/api/auth') { if (!allow('auth:' + ip, 10, 0.2)) return json(res, { err: 'Слишком много входов, подожди минуту' }); return json(res, auth(await readBody(req), ip)); }
     if (req.method === 'POST' && p === '/api/act') {
       const uid = sessionUid(req); const u = uid && load(uid); if (!u) return json(res, { relogin: true });
+      if (isBanned(u)) return json(res, { err: banMsg(u), banned: banMsg(u) });
       if (!allow('u:' + uid, 20, 8)) return json(res, { err: 'Слишком быстро. Подожди секунду' });
       const b = await readBody(req); if (!b || typeof b !== 'object' || typeof b.a !== 'string') return json(res, { err: 'Неверный запрос' });
       if (b.a === 'top' || b.a === 'sync') return json(res, await onAct(u, b));

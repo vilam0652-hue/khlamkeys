@@ -212,6 +212,27 @@ h3.grp .tm{font-family:Rubik,sans-serif;font-size:14px;background:#3a1a14;color:
 .inv .it svg{width:60px;height:60px}
 .inv .it button{margin-top:6px;min-height:36px;padding:0 10px;font-size:13px;width:100%}
 button.it{color:inherit;font:inherit;border:0;border-bottom:5px solid var(--r);cursor:pointer}
+.atabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.atabs button,.afl button{min-height:40px;padding:0 14px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font-size:15px}
+.atabs button[aria-pressed=true],.afl button[aria-pressed=true]{background:var(--c4);border-color:var(--c4);color:#1a1405}
+.afl{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0}
+.agrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;margin-top:14px;align-items:start}
+.alist{display:flex;flex-direction:column;gap:6px;max-height:72vh;overflow:auto;padding-right:2px}
+.arow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);width:100%;font-size:15px}
+.arow[aria-pressed=true]{border-color:var(--c4)}.arow small{color:var(--mute)}.arow b{overflow-wrap:anywhere}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--edge)}.dot.on{background:#4ade80;box-shadow:0 0 8px #4ade80}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--edge);vertical-align:middle;font-style:normal}
+.badge.ban{background:#7f1d1d;color:#fecaca}.badge.admin{background:var(--c4);color:#1a1405}.badge.mod{background:var(--c2);color:#06121f}.badge.live{background:#14532d;color:#bbf7d0}
+.acard{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px;position:sticky;top:12px}
+.acard h3{margin:0 0 6px;font-size:22px;overflow-wrap:anywhere}.acard h4{margin:16px 0 4px;color:var(--mute);font-weight:500;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:12px 0}
+.kv div{background:var(--deep);border-radius:8px;padding:6px 10px}.kv b{display:block;overflow-wrap:anywhere}.kv small{color:var(--mute);font-size:12px}
+.aform{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}.aform .f{flex:1 1 150px;width:auto}
+.aform .go,.aform .ghost{min-height:44px;font-size:15px;padding:0 14px}.go.danger{background:#b91c1c;color:#fff;box-shadow:0 4px 0 #6b1010}
+.astats div b{font-size:26px;font-family:"Russo One",sans-serif}.astats div small{color:var(--mute)}
+.annb{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:12px max(4vw,16px) 0;padding:12px 16px;border-radius:12px;background:linear-gradient(90deg,#f2b62c,#ffd76a);color:#1a1405;font-weight:600}
+.annb button{background:none;border:0;font-size:18px;color:#1a1405;min-width:36px;min-height:36px}
+.banscr{position:fixed;inset:0;z-index:100;background:var(--deep);display:grid;place-items:center;padding:24px;text-align:center}.banscr h2{font-size:30px;margin:8px 0}
+@media(max-width:800px){.agrid{grid-template-columns:minmax(0,1fr)}.acard{position:static}}
 .empty{color:var(--mute);background:var(--panel);border:1px dashed var(--edge);border-radius:12px;padding:24px;text-align:center;grid-column:1/-1}
 .filt{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .filt button{min-height:38px;padding:0 12px;font-size:14px}
@@ -411,7 +432,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
   <div class="hz"></div>
 </header>
 
-<main>
+<main><div class="annb" id="annb" hidden><span></span><button type="button" aria-label="Закрыть объявление">✕</button></div>
 <section class="view" id="v-cases">
   <div class="band stage"><div class="wrap">
     <div class="crate" id="crate"></div>
@@ -573,6 +594,34 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
     <form id="nform" class="reflink" hidden><input class="f" id="nname" maxlength="18" placeholder="Имя в топе и ленте" aria-label="Имя"><button class="ghost" type="submit">Сохранить имя</button></form>
     <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="ghost" id="reset" type="button">Начать заново</button></div>
   </div>
+</div></section>
+
+<section class="view band" id="v-admin" hidden><div class="wrap">
+  <h2 class="sec">Админка</h2>
+  <div class="atabs">
+    <button type="button" data-at="dash" aria-pressed="true">Обзор</button>
+    <button type="button" data-at="users" aria-pressed="false">Игроки</button>
+    <button type="button" data-at="promo" aria-pressed="false" class="aonly">Промокоды</button>
+    <button type="button" data-at="ann" aria-pressed="false" class="aonly">Объявление</button>
+    <button type="button" data-at="log" aria-pressed="false" class="aonly">Журнал</button>
+  </div>
+  <div id="a-dash"><div class="stats astats" id="astats"></div><p class="lead">Цифры обновляются при каждом открытии вкладки.</p></div>
+  <div id="a-users" hidden>
+    <form id="afind" class="aform"><input class="f" id="aq" maxlength="40" placeholder="Имя или номер игрока" aria-label="Поиск игрока" autocomplete="off"><button class="go" type="submit">Найти</button></form>
+    <div class="afl" id="afl"><button type="button" data-af="recent" aria-pressed="true">Недавно заходили</button><button type="button" data-af="fresh" aria-pressed="false">Новые</button><button type="button" data-af="rich" aria-pressed="false">Лучшие находки</button><button type="button" data-af="banned" aria-pressed="false">В бане</button><button type="button" data-af="staff" aria-pressed="false">Команда</button></div>
+    <div class="agrid"><div class="alist" id="alist"></div><div class="acard" id="auser"><p class="lead" style="margin:0">Выбери игрока слева, чтобы увидеть его профиль и действия.</p></div></div>
+  </div>
+  <div id="a-promo" hidden>
+    <p class="lead">Свои промокоды на монеты. Каждый игрок активирует код один раз. Ограничение по числу активаций и сроку можно не ставить.</p>
+    <form id="apform" class="aform"><input class="f" id="apc" maxlength="24" placeholder="КОД" aria-label="Код" autocomplete="off" style="text-transform:uppercase"><input class="f" id="apn" type="number" min="1" inputmode="numeric" placeholder="Монет" aria-label="Монет"><input class="f" id="apu" type="number" min="0" inputmode="numeric" placeholder="Активаций (0 = без лимита)" aria-label="Сколько активаций"><input class="f" id="aph" type="number" min="0" inputmode="numeric" placeholder="Часов (0 = бессрочно)" aria-label="Срок в часах"><button class="go" type="submit">Создать</button></form>
+    <div class="scroll" id="aplist"></div>
+  </div>
+  <div id="a-ann" hidden>
+    <p class="lead">Объявление видят все игроки сверху страницы, и оно сразу приходит тем, кто сейчас онлайн.</p>
+    <p id="anncur"></p>
+    <form id="aaform" class="aform"><input class="f" id="aat" maxlength="200" placeholder="Текст объявления" aria-label="Текст объявления" style="flex-basis:300px"><select class="f" id="aah" aria-label="Сколько висит" style="flex:0 1 170px"><option value="0">пока не сниму</option><option value="1">1 час</option><option value="6">6 часов</option><option value="24">сутки</option><option value="72">3 дня</option><option value="168">неделя</option></select><button class="go" type="submit">Показать всем</button><button class="ghost" type="button" id="aaoff">Снять</button></form>
+  </div>
+  <div id="a-log" hidden><p class="lead">Последние 100 действий администраторов и модераторов.</p><div class="scroll" id="alog"></div></div>
 </div></section>
 </main>
 
@@ -809,16 +858,17 @@ const wheelReady=()=>sNow()>=S.wheelAt||S.spins>0;
 const left=t=>{const s=Math.max(0,Math.ceil((t-sNow())/1000)),h=s/3600|0,m=(s%3600)/60|0,ss=s%60;return h?`${h} ч ${m} мин`:`${m}:${String(ss).padStart(2,'0')}`};
 
 /* ---------- online ---------- */
-async function api(a,b={}){try{const r=await fetch('api/act',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOK},body:JSON.stringify({...b,a,app:IS_APP})});const j=await r.json();if(j.relogin){location.reload();return{err:'Сессия устарела'}}return j}catch(e){return{err:'Нет связи с сервером. Проверь интернет.'}}}
+async function api(a,b={}){try{const r=await fetch('api/act',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOK},body:JSON.stringify({...b,a,app:IS_APP})});const j=await r.json();if(j.relogin){location.reload();return{err:'Сессия устарела'}}if(j.banned)showBan(j.banned);return j}catch(e){return{err:'Нет связи с сервером. Проверь интернет.'}}}
 function applyState(st){const old=S&&S.lvl,p={fast:S?S.fast:false,multi:S?S.multi:1,mini:S?S.mini:false,mute:S?S.mute:false};S=Object.assign(fresh(),st,p);bottleAt=S.bottleAt||0;if(old&&S.lvl>old)lvUp(S.lvl,S.lvl*100);all();}
-function sync(r){if(!r)return;if(r.me){MEI=r.me;ME=esc(MEI.name);}if(r.state)applyState(r.state);}
+function sync(r){if(!r)return;if(r.me){MEI=r.me;ME=esc(MEI.name);if($('fold'))admNav();}if(r.state)applyState(r.state);}
 async function act(a,b){pend=true;const r=await api(a,b);pend=false;if(r.err)note(r.err);sync(r);return r}
 async function goOnline(){
-  if(location.protocol==='file:')return false;
+  if(location.protocol==='file:'||BAN)return false;
   try{const c=new AbortController();setTimeout(()=>c.abort(),2500);const p=await fetch('api/ping',{cache:'no-store',signal:c.signal});if(!p.ok||!(await p.json()).ok)return false}catch(e){return false}
   const ref=new URLSearchParams(location.search).get('ref');let gs='',rf='';
   try{if(ref)localStorage.setItem(KEY+'-ref',ref);gs=localStorage.getItem(KEY+'-guest')||'';rf=localStorage.getItem(KEY+'-ref')||''}catch(e){}
   let r;try{r=await(await fetch('api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:inTG?TG.initData:'',guest:gs,ref:rf,app:IS_APP})})).json()}catch(e){return false}
+  if(r&&r.banned){showBan(r.banned);return false}
   if(!r||!r.token){if(r&&r.err)setTimeout(()=>note(r.err),500);return false}
   try{if(r.guest)localStorage.setItem(KEY+'-guest',r.guest)}catch(e){}
   TOK=r.token;CFG=r.cfg;MEI=r.me;ME=esc(MEI.name);ON=true;
@@ -830,7 +880,9 @@ const fItem=f=>({nm:esc(f.nm),id:f.id,rad:f.rad,me:!!(MEI&&f.uid===MEI.id)});
 const setOnline=n=>{$('online').textContent='онлайн: '+fmt(n)};
 function connect(){const es=new EventSource('api/events?token='+encodeURIComponent(TOK));es.onmessage=e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}onEv(o)};}
 function onEv(o){if(o.now)SK=o.now-Date.now();
-  if(o.t==='hello'){FEED.length=0;o.feed.filter(f=>byId[f.id]).forEach(f=>FEED.push(fItem(f)));renderFeed();setOnline(o.online);LOBBY=o.lobby;renderLobby();crSet(o.cr);}
+  if(o.t==='hello'){FEED.length=0;o.feed.filter(f=>byId[f.id]).forEach(f=>FEED.push(fItem(f)));renderFeed();setOnline(o.online);LOBBY=o.lobby;renderLobby();crSet(o.cr);setAnn(o.ann);}
+  else if(o.t==='ann')setAnn(o.ann);
+  else if(o.t==='ban')showBan(o.msg);
   else if(o.t==='feed'){if(!byId[o.f.id])return;FEED.unshift(fItem(o.f));if(FEED.length>18)FEED.length=18;renderFeed();}
   else if(o.t==='on')setOnline(o.n);
   else if(o.t==='lobby'){LOBBY=o.list;renderLobby();renderBattleSetup();}
@@ -1252,13 +1304,75 @@ function setupHelp(){let seen=[];try{seen=JSON.parse(localStorage.getItem(KEY+'-
     else{const h2=v.querySelector('h2.sec');h2.appendChild(b);const nx=h2.nextElementSibling;(nx&&nx.classList.contains('lead')?nx:h2).insertAdjacentElement('afterend',ol);}}
   window.helpSeen=v=>{if(!HELP[v]||seen.includes(v))return;seen.push(v);try{localStorage.setItem(KEY+'-help',JSON.stringify(seen))}catch(e){}const ol=$('h-'+v),b=ol&&document.querySelector(`[aria-controls="h-${v}"]`);if(ol){ol.hidden=false;b.setAttribute('aria-expanded','true');}};}
 setupHelp();
-const VIEWS=['cases','battles','upg','contract','crash','mines','bonus','inventory','collection','quests','top','promo','profile'];
-function route(){if(!S)return;let v=location.hash.slice(1);if(v==='upgrade')v='upg';if(!VIEWS.includes(v))v='cases';
+/* ---------- админка ---------- */
+let BAN=false,ATAB='dash',AU=null,AF='recent';
+const isStaff=()=>ON&&MEI&&(MEI.role==='admin'||MEI.role==='mod');
+const isAdm=()=>ON&&MEI&&MEI.role==='admin';
+const tAgo=t=>{if(!t)return'давно';const x=(Date.now()-t)/1e3;return x<60?'только что':x<3600?Math.floor(x/60)+' мин назад':x<86400?Math.floor(x/3600)+' ч назад':Math.floor(x/86400)+' дн назад'};
+const tDate=t=>t?new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const ROLEN={admin:'админ',mod:'модер'};
+function showBan(m){BAN=true;let d=$('banscr');if(!d){d=document.createElement('div');d.id='banscr';d.className='banscr';d.setAttribute('role','alert');document.body.appendChild(d)}
+  d.innerHTML=`<div><div style="font-size:56px" aria-hidden="true">🚫</div><h2>Доступ закрыт</h2><p>${esc(m)}</p><p style="color:var(--mute)">Если это ошибка, напиши администрации игры.</p></div>`}
+function setAnn(a){const b=$('annb');let seen='';try{seen=localStorage.getItem(KEY+'-ann')||''}catch(e){}
+  if(!a||!a.text||String(a.at)===seen){b.hidden=true;return}b.querySelector('span').textContent=a.text;b.dataset.at=a.at;b.hidden=false}
+$('annb').querySelector('button').onclick=()=>{$('annb').hidden=true;try{localStorage.setItem(KEY+'-ann',$('annb').dataset.at||'')}catch(e){}};
+async function adm(op,b={}){const r=await api('adm',{...b,op});if(r.err)note(esc(r.err));else if(r.ok)note(esc(r.ok));return r}
+function admNav(){document.querySelectorAll('.aonly').forEach(e=>e.hidden=!isAdm());if(!isStaff()||$('aNav'))return;
+  $('fold').insertAdjacentHTML('beforebegin',`<div class="gl" id="aNav">Управление</div><a href="#admin" title="Админка">${svgI('admin')}<span>Админка</span></a>`)}
+function admTab(t){if(!isAdm()&&t!=='users'&&t!=='dash')t='dash';ATAB=t;
+  document.querySelectorAll('[data-at]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.at===t));['dash','users','promo','ann','log'].forEach(x=>$('a-'+x).hidden=x!==t);
+  if(t==='dash'||t==='ann')admDash();if(t==='users')admList($('aq').value.trim());if(t==='promo')admPromos();if(t==='log')admLog()}
+async function admDash(){const r=await adm('stats');if(!r.stats)return;const x=r.stats;
+  $('astats').innerHTML=[[x.online,'онлайн сейчас'],[x.dau,'заходили сегодня'],[x.wau,'заходили за 7 дней'],[x.users,'всего игроков'],[x.today,'новых сегодня'],[x.week,'новых за неделю'],[x.opened,'ящиков открыто'],[x.app,'ставили приложение'],[x.refs,'пришли по ссылке друга'],[x.banned,'сейчас в бане'],[x.battles,'батлов в лобби'],[x.crash,'ставок в краше'],[Math.floor(x.uptime/3600e3)+' ч','сервер работает без перезапуска'],[x.mem+' МБ','память сервера'],[(x.db/1048576).toFixed(1)+' МБ','размер базы']].map(([v,l])=>`<div><b>${typeof v==='number'?fmt(v):v}</b><br><small>${l}</small></div>`).join('');
+  const a=r.ann;$('anncur').textContent=a?`Сейчас висит: «${a.text}»${a.until?', до '+tDate(a.until):''}`:'Сейчас объявления нет.'}
+async function admList(q){const r=await adm('list',q?{q}:{f:AF});if(!r.rows)return;
+  $('alist').innerHTML=r.rows.length?r.rows.map(x=>`<button type="button" class="arow" data-au="${x.id}" aria-pressed="${AU===x.id}"><i class="dot${x.on?' on':''}" title="${x.on?'в сети':'не в сети'}"></i><span><b>${esc(x.name)}</b> <small>#${x.id}</small>${x.role?` <i class="badge ${x.role}">${ROLEN[x.role]}</i>`:''}${x.banned?' <i class="badge ban">бан</i>':''}<br><small>ур. ${x.lvl} · ящиков ${fmt(x.opened)} · ${x.on?'в сети':tAgo(x.seen)}</small></span><small>${x.inf?'∞':''}</small></button>`).join(''):'<div class="empty">Никого не нашли</div>'}
+async function admUser(id){AU=id;document.querySelectorAll('[data-au]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.au===id));
+  const r=await adm('user',{id});if(!r.user)return;const u=r.user,A=isAdm(),me=u.id===MEI.id;
+  $('auser').dataset.inf=u.inf?1:0;
+  $('auser').innerHTML=`<h3>${esc(u.name)} <small style="color:var(--mute);font-size:16px">#${u.id}</small></h3>
+  <div>${u.on?'<i class="badge live">в сети</i>':`<small style="color:var(--mute)">был ${tAgo(u.seen)}</small>`} ${u.role?`<i class="badge ${u.role}">${ROLEN[u.role]}</i>`:''} ${u.banned?`<i class="badge ban">бан ${u.banned>9e14?'навсегда':'до '+tDate(u.banned)}</i>`:''} ${u.app?'<i class="badge">приложение</i>':''} ${u.tg?'<i class="badge">Telegram</i>':''}</div>
+  ${u.banned&&u.reason?`<p style="color:var(--rust);margin:8px 0 0">Причина: ${esc(u.reason)}</p>`:''}
+  <div class="kv">${[['Баланс',u.inf?'∞':fmt(u.bal)],['Уровень',u.lvl],['Открыл ящиков',fmt(u.opened)],['Потратил',fmt(u.spent)],['Инвентарь',u.inv+' шт · '+fmt(u.invV)],['Лучшая находка',u.best&&byId[u.best]?byId[u.best].n:'—'],['Батлы',u.battles+', побед '+u.bwins],['Друзья',u.refs+', активных '+u.active],['Регистрация',tDate(u.created)],['Серия входов',u.streak]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+  ${u.log.length?`<small style="color:var(--mute)">Последние находки: ${u.log.filter(i=>byId[i]).map(i=>byId[i].n).join(', ')}</small>`:''}
+  ${me?'<p class="lead" style="margin:12px 0 0">Это твой аккаунт.</p>':`<h4>Бан</h4>${u.banned?'<div class="aform"><button class="go" type="button" data-aa="unban">Разбанить</button></div>':'<div class="aform"><input class="f" id="abr" maxlength="120" placeholder="Причина, её увидит игрок" aria-label="Причина бана"><select class="f" id="abh" aria-label="Срок бана" style="flex:0 1 150px"><option value="1">на 1 час</option><option value="24">на сутки</option><option value="168">на 7 дней</option><option value="720">на 30 дней</option><option value="0">навсегда</option></select><label class="chk" style="min-height:0"><input type="checkbox" id="abip"> и по IP</label><button class="go danger" type="button" data-aa="ban" data-sure>Забанить</button></div>'}
+  <div class="aform"><button class="ghost" type="button" data-aa="kick">Выкинуть из сети</button></div>`}
+  <h4>Имя</h4><div class="aform"><input class="f" id="arn" maxlength="18" value="${esc(u.name)}" aria-label="Новое имя"><button class="ghost" type="button" data-aa="rename">Переименовать</button>${me?'':'<button class="ghost" type="button" data-aa="rename0" data-sure>Сбросить имя</button>'}</div>
+  ${A?`<h4>Монеты и предметы</h4><div class="aform"><input class="f" id="acn" type="number" inputmode="numeric" placeholder="500 или -500" aria-label="Сколько монет"><button class="ghost" type="button" data-aa="coins">Начислить</button><button class="ghost" type="button" data-aa="inf">${u.inf?'Выключить ∞':'Включить ∞'}</button></div>
+  <div class="aform"><select class="f" id="ait" aria-label="Предмет">${ITEMS.slice().sort((a,b)=>b.v-a.v).map(i=>`<option value="${i.id}">${i.n} — ${fmt(i.v)}</option>`).join('')}</select><label class="chk" style="min-height:0"><input type="checkbox" id="airad"> радиоактивный</label><button class="ghost" type="button" data-aa="item">Выдать</button></div>
+  ${me?'':`<h4>Роль</h4><div class="aform"><select class="f" id="arl" aria-label="Роль" style="flex:0 1 200px"><option value=""${!u.role?' selected':''}>игрок</option><option value="mod"${u.role==='mod'?' selected':''}>модератор</option><option value="admin"${u.role==='admin'?' selected':''}>администратор</option></select><button class="ghost" type="button" data-aa="role" data-sure>Сохранить роль</button></div><small style="color:var(--mute)">Модератор может искать игроков, банить, выкидывать и менять имена. Администратор может всё.</small>`}`:''}`}
+$('auser').onclick=async e=>{const b=e.target.closest('[data-aa]');if(!b||!AU)return;
+  if(b.hasAttribute('data-sure')&&!b.dataset.armed){b.dataset.armed=1;const t=b.textContent;b.textContent='Точно? Нажми ещё раз';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t}},3000);return}
+  const a=b.dataset.aa,id=AU;let r;b.disabled=true;
+  if(a==='ban')r=await adm('ban',{id,reason:$('abr').value,hours:+$('abh').value,ip:$('abip').checked});
+  else if(a==='rename')r=await adm('rename',{id,name:$('arn').value});
+  else if(a==='rename0')r=await adm('rename',{id,name:''});
+  else if(a==='coins')r=await adm('coins',{id,delta:Math.trunc(+$('acn').value||0)});
+  else if(a==='inf')r=await adm('inf',{id,on:$('auser').dataset.inf!=='1'});
+  else if(a==='item')r=await adm('item',{id,item:$('ait').value,rad:$('airad').checked});
+  else if(a==='role')r=await adm('role',{id,role:$('arl').value});
+  else r=await adm(a,{id});
+  b.disabled=false;if(r&&!r.err){admUser(id);admList($('aq').value.trim())}};
+document.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>admTab(b.dataset.at));
+$('afl').onclick=e=>{const b=e.target.closest('[data-af]');if(!b)return;AF=b.dataset.af;$('aq').value='';document.querySelectorAll('[data-af]').forEach(x=>x.setAttribute('aria-pressed',x===b));admList()};
+$('afind').onsubmit=e=>{e.preventDefault();admList($('aq').value.trim())};
+$('alist').onclick=e=>{const b=e.target.closest('[data-au]');if(!b)return;admUser(+b.dataset.au);if(innerWidth<800)setTimeout(()=>$('auser').scrollIntoView({behavior:'smooth',block:'start'}),200)};
+async function admPromos(){const r=await adm('promoList');if(r.promos)renderPromos(r.promos)}
+function renderPromos(l){$('aplist').innerHTML=l.length?`<table class="top10"><thead><tr><th>Код</th><th class="n">Монет</th><th class="n">Активаций</th><th>Действует</th><th></th></tr></thead><tbody>${l.map(p=>`<tr><td><b>${esc(p.code)}</b></td><td class="n">${fmt(p.coins)}</td><td class="n">${p.used}${p.uses?' из '+p.uses:''}</td><td>${p.until?(p.until<Date.now()?'истёк':'до '+tDate(p.until)):'бессрочно'}</td><td><button class="ghost" type="button" data-pd="${esc(p.code)}">Удалить</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Своих промокодов пока нет</div>'}
+$('apform').onsubmit=async e=>{e.preventDefault();const r=await adm('promoNew',{code:$('apc').value,coins:Math.trunc(+$('apn').value||0),uses:Math.trunc(+$('apu').value||0),hours:Math.trunc(+$('aph').value||0)});if(r.promos){renderPromos(r.promos);['apc','apn','apu','aph'].forEach(k=>$(k).value='')}};
+$('aplist').onclick=async e=>{const b=e.target.closest('[data-pd]');if(!b)return;const r=await adm('promoDel',{code:b.dataset.pd});if(r.promos)renderPromos(r.promos)};
+$('aaform').onsubmit=async e=>{e.preventDefault();const r=await adm('ann',{text:$('aat').value,hours:+$('aah').value});if(!r.err){$('aat').value='';admDash()}};
+$('aaoff').onclick=async()=>{const r=await adm('ann',{text:''});if(!r.err)admDash()};
+const LOGN={ban:'бан',unban:'разбан',kick:'выкинул из сети',rename:'сменил имя',coins:'монеты',item:'выдал предмет',inf:'бесконечные монеты',role:'роль',ann:'объявление',promo:'создал промокод',promoDel:'удалил промокод'};
+async function admLog(){const r=await adm('log');if(!r.log)return;
+  $('alog').innerHTML=r.log.length?`<table class="top10"><thead><tr><th>Когда</th><th>Кто</th><th>Что</th><th>Кому</th><th>Подробно</th></tr></thead><tbody>${r.log.map(l=>`<tr><td>${tDate(l.at)}</td><td>${esc(l.who||'')}</td><td>${LOGN[l.act]||esc(l.act)}</td><td>${l.target?esc(l.tname||'#'+l.target):''}</td><td>${esc(l.info||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Пока пусто</div>'}
+const VIEWS=['cases','battles','upg','contract','crash','mines','bonus','inventory','collection','quests','top','promo','profile','admin'];
+function route(){if(!S)return;let v=location.hash.slice(1);if(v==='upgrade')v='upg';if(!VIEWS.includes(v)||(v==='admin'&&!isStaff()))v='cases';
   VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);const ve=$('v-'+v);ve.classList.remove('enter');void ve.offsetWidth;ve.classList.add('enter');$('app').classList.remove('open');
   document.querySelectorAll('#side a:not(.logo),#bnav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(inTG&&TG.BackButton){try{v==='cases'?TG.BackButton.hide():TG.BackButton.show()}catch(e){}}
   window.helpSeen&&helpSeen(v);
-  if(v==='cases')pose();if(v==='crash'){drawCrash();if(ON)crPaint();}if(v==='top')loadTop();if(v==='quests'&&ON)act('sync');if(v==='battles'&&!$('bsetup').hidden)renderBattleSetup();}
+  if(v==='cases')pose();if(v==='crash'){drawCrash();if(ON)crPaint();}if(v==='top')loadTop();if(v==='admin')admTab(ATAB);if(v==='quests'&&ON)act('sync');if(v==='battles'&&!$('bsetup').hidden)renderBattleSetup();}
 window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 let rz;const ro=new ResizeObserver(()=>{if(!busy){clearTimeout(rz);rz=setTimeout(pose,120)}});
 const cro=new ResizeObserver(()=>drawCrash());
@@ -1282,6 +1396,7 @@ inventory:'<path d="M6 9a6 6 0 0112 0v12H6z"/><path d="M9 4h6M9 14h6v4H9z"/>',
 collection:'<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19l1-5.8L3.5 9.2l5.9-.8z"/>',
 top:'<path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3M12 14v4M8 21h8"/>',
 profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/>',
+admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
 more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
 const svgI=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg>`;
 const NAV=[['Игры',[['cases','Ящики'],['battles','Батлы','hot'],['upg','Апгрейд'],['contract','Контракты'],['crash','Краш'],['mines','Сапёр']]],['Награды',[['bonus','Бонусы','','tb'],['quests','Задания','','tq'],['promo','Промокоды']]],['Моё',[['inventory','Инвентарь','','tinv'],['collection','Коллекция'],['top','Топ свалки'],['profile','Профиль']]]];
@@ -1295,6 +1410,7 @@ $('scrim').onclick=()=>$('app').classList.remove('open');
 
 async function start(d){
   if(await goOnline()||(/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)&&!window.claude&&await goOnline()))return startOnline();
+  if(BAN)return;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   const src=(d&&d.bal!=null)?d:saved||{};
   S=Object.assign(fresh(),src);
@@ -1314,7 +1430,7 @@ function startOnline(){checkDay();
   $('blead').textContent='Создай батл, и его увидят все игроки онлайн. Все открывают одинаковые ящики, у кого дроп дороже, тот забирает всё. Если за 20 секунд никто не зайдёт, места займут боты. В безумном режиме побеждает самый дешёвый дроп.';
   $('foot').textContent='Игра без реальных денег: монеты игровые, купить или вывести их нельзя. Прогресс хранится на сервере. В ленте, краше и батлах вместе с людьми играют боты.';
   if(inTG&&TG.onEvent)try{TG.onEvent('homeScreenAdded',()=>claimTask('home'))}catch(e){}
-  $('app').classList.toggle('mini',!!S.mini);renderWheelSvg();renderBattleSetup();all();route();ro.observe($('reels'));cro.observe($('cfig'));
+  $('app').classList.toggle('mini',!!S.mini);renderWheelSvg();renderBattleSetup();admNav();all();route();ro.observe($('reels'));cro.observe($('cfig'));
   connect();requestAnimationFrame(crTick);if(Date.now()<bottleAt)tickBottles();}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
