@@ -594,6 +594,13 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
     <label class="chk"><input type="checkbox" id="snd2"> Звуки</label>
     <form id="nform" class="reflink" hidden><input class="f" id="nname" maxlength="18" placeholder="Имя в топе и ленте" aria-label="Имя"><button class="ghost" type="submit">Сохранить имя</button></form>
     <div class="row" style="justify-content:flex-start;margin-top:12px"><button class="ghost" id="reset" type="button">Начать заново</button></div>
+    <div id="xfer" hidden>
+      <h2 class="sec" style="margin-top:22px">Перенос аккаунта</h2>
+      <p class="lead">Чтобы зайти в этот же аккаунт на другом телефоне или после переустановки, получи код и запиши его. Код действует 7 дней и срабатывает один раз.</p>
+      <div class="aform"><button class="ghost" type="button" id="xget">Получить код переноса</button></div>
+      <p id="xcode" hidden style="font-family:'Russo One',sans-serif;font-size:26px;letter-spacing:.06em;color:var(--c4);margin:8px 0"></p>
+      <form id="xform" class="aform"><input class="f" id="xin" maxlength="20" placeholder="Код с другого устройства" autocomplete="off" aria-label="Код переноса" style="text-transform:uppercase"><button class="go" type="submit">Войти по коду</button></form>
+    </div>
   </div>
 </div></section>
 
@@ -1203,7 +1210,7 @@ async function spinWheel(){if(busy||!wheelReady())return;lock(true);$('bwgo').di
   await sleep(dur*1000+100);note(`Колесо: +${fmt(SEC[i].v)} монет`);busy=false;
   if(ON){sync(r);return}if(Date.now()>=S.wheelAt)S.wheelAt=Date.now()+DAY;else S.spins--;S.bal+=SEC[i].v;all();}
 
-function renderProfile(){$('nform').hidden=!ON;$('reset').hidden=ON;if(ON&&document.activeElement!==$('nname'))$('nname').value=MEI.name;}
+function renderProfile(){$('nform').hidden=!ON;$('xfer').hidden=!ON;$('reset').hidden=ON;if(ON&&document.activeElement!==$('nname'))$('nname').value=MEI.name;}
 
 /* ---------- toasts ---------- */
 let tt;function toast(it,head,rad){const t=$('toast');t.style.setProperty('--r',R[it.r].c);
@@ -1267,6 +1274,10 @@ $('soct').onclick=async e=>{const b=e.target.closest('[data-tk]');if(!b||pend)re
   if(id==='home'){if(inTG&&TG.checkHomeScreenStatus){try{TG.checkHomeScreenStatus(s=>{if(s==='added')claimTask('home');else try{TG.addToHomeScreen()}catch(_){}})}catch(_){note('Обнови Telegram, чтобы добавить игру на экран')}}else note('Обнови Telegram, чтобы добавить игру на экран');return}
   if(id==='apk'&&!IS_APP){location.href=CFG.apk;return}
   claimTask(id);};
+$('xget').onclick=async()=>{const r=await act('tcode');if(r.code){$('xcode').textContent=r.code;$('xcode').hidden=false;try{navigator.clipboard.writeText(r.code).catch(()=>{})}catch(_){}note('Запиши этот код: он действует 7 дней')}};
+$('xform').onsubmit=async e=>{e.preventDefault();const c=$('xin').value.trim();if(c.length<8)return note('Введи код полностью');
+  let r;try{r=await(await fetch('api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tcode:c,app:IS_APP})})).json()}catch(_){return note('Нет связи с сервером')}
+  if(!r||!r.guest)return note(esc((r&&r.err)||'Код не подошёл'));try{localStorage.setItem(KEY+'-guest',r.guest)}catch(_){}note('Готово, захожу в аккаунт…');setTimeout(()=>location.reload(),600)};
 $('nform').onsubmit=async e=>{e.preventDefault();const r=await act('name',{name:$('nname').value});if(!r.err){note('Имя сохранено');$('nname').blur();renderProfile();}};
 const claim=(rw,txt,a,id)=>{if(ON){act(a,{q:id}).then(r=>{if(r.rw)note(`+${fmt(r.rw)} монет: ${txt}`)});return}S.bal+=rw;note(`+${fmt(rw)} монет: ${txt}`);all();};
 $('quests').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=QUESTS.find(x=>x.id===b.dataset.q);if(S.qd.includes(q.id)||q.f(S)<q.g)return;if(!ON)S.qd.push(q.id);claim(q.rw,q.n,'claim',q.id);};

@@ -110,11 +110,14 @@ CREATE INDEX IF NOT EXISTS users_seen ON users(seen);
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, coins INTEGER, uses INTEGER, used INTEGER DEFAULT 0, until INTEGER, created INTEGER, by_uid INTEGER);
 CREATE TABLE IF NOT EXISTS ip_bans(ip TEXT PRIMARY KEY, until INTEGER, reason TEXT, uid INTEGER);
+CREATE TABLE IF NOT EXISTS transfer(hash TEXT PRIMARY KEY, uid INTEGER UNIQUE, created INTEGER);
 CREATE TABLE IF NOT EXISTS admin_log(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, uid INTEGER, act TEXT, target INTEGER, info TEXT);`);
 const Q = {
   byId: db.prepare('SELECT * FROM users WHERE id=?'),
   byTg: db.prepare('SELECT id FROM users WHERE tg=?'),
   byGuest: db.prepare('SELECT id FROM users WHERE guest=?'),
+  guestOf: db.prepare('SELECT guest FROM users WHERE id=?'),
+  setGuest: db.prepare('UPDATE users SET guest=? WHERE id=?'),
   ins: db.prepare('INSERT INTO users(tg,guest,name,ref,created,state) VALUES(?,?,?,?,?,?)'),
   setName: db.prepare('UPDATE users SET name=? WHERE id=?'),
   save: db.prepare('UPDATE users SET name=?,state=?,best_v=?,best=?,opened=?,lvl=?,inf=?,seen=? WHERE id=?'),
@@ -446,6 +449,13 @@ const H = {
     S.streak = S.daily === dayStr(Date.now() - DAY) ? S.streak + 1 : 1; S.daily = t;
     const rw = DAILY[Math.min(S.streak, 7) - 1]; S.bal += rw; return { rw, streak: S.streak };
   },
+  tcode(u) {
+    // код переноса аккаунта: 12 символов без похожих букв, действует 7 дней, один раз
+    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = '';
+    for (let i = 0; i < 12; i++) c += AB[crypto.randomInt(0, AB.length)];
+    Q.tDelUid.run(u.id); Q.tIns.run(tHash(c), u.id, Date.now());
+    return { code: c.match(/.{4}/g).join('-'), days: 7 };
+  },
   async task(u, b) {
     const S = u.S, t = TASKS.find(x => x.id === b.id);
     if (!t || !taskOn(t)) return { err: 'Такого задания нет' };
@@ -602,6 +612,13 @@ async function onAct(u, b) {
 }
 
 /* ---------- вход ---------- */
+const tHash = c => crypto.createHash('sha256').update('khlam-transfer:' + String(c).toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex');
+Object.assign(Q, {
+  tIns: db.prepare('INSERT INTO transfer(hash,uid,created) VALUES(?,?,?)'),
+  tDelUid: db.prepare('DELETE FROM transfer WHERE uid=?'),
+  tGet: db.prepare('SELECT uid FROM transfer WHERE hash=? AND created>?'),
+  tDel: db.prepare('DELETE FROM transfer WHERE hash=?')
+});
 const GUEST_RATE = new Map();
 function auth(b, ip) {
   let uid = null, ref = null;
@@ -618,7 +635,14 @@ function auth(b, ip) {
     }
   } else {
     const g = String(b.guest || ''); const ex = g.length >= 20 && Q.byGuest.get(g);
-    if (ex) uid = ex.id;
+    if (b.tcode) {
+      const h = tHash(String(b.tcode).slice(0, 40)), t = Q.tGet.get(h, Date.now() - 7 * DAY);
+      if (!t || !Q.byId.get(t.uid)) return { err: 'Код не подошёл. Проверь буквы или получи новый код в старом приложении' };
+      Q.tDel.run(h); uid = t.uid;
+      let gs = Q.guestOf.get(uid).guest; if (!gs) { gs = newId(24); Q.setGuest.run(gs, uid); }
+      var guest = gs;
+    }
+    else if (ex) uid = ex.id;
     else {
       const gk = ipKey(ip), now = Date.now(), list = (GUEST_RATE.get(gk) || []).filter(t => now - t < 3600e3);
       if (list.length >= 15) return { err: 'Слишком много новых аккаунтов с этого адреса, попробуй позже' };
