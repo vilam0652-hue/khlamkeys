@@ -24,6 +24,7 @@ TTY=""
 if [ -r /dev/tty ] && (exec </dev/tty) 2>/dev/null; then TTY=/dev/tty; fi
 ask() { # ask VAR "вопрос" [default] [secret]
   local var=$1 q=$2 def=${3:-} sec=${4:-} ans=""
+  [ -n "$TTY" ] && while read -r -t 0.05 -n 256 _junk <"$TTY"; do :; done  # выбросить случайно нажатые клавиши
   if [ -n "${!var:-}" ] || [ -z "$TTY" ]; then printf -v "$var" '%s' "${!var:-$def}"; return; fi
   if [ -n "$sec" ]; then read -rsp "$q: " ans <"$TTY"; echo >"$TTY"; else read -rp "$q${def:+ [$def]}: " ans <"$TTY"; fi
   printf -v "$var" '%s' "${ans:-$def}"
@@ -46,6 +47,7 @@ apt-get update -qq
 apt-get install -y -qq curl ca-certificates gnupg git debian-keyring debian-archive-keyring apt-transport-https >/dev/null
 
 IP=$(curl -4 -fsS --max-time 8 https://api.ipify.org || true)
+case "$OLD_DOMAIN" in *.*) ;; *) OLD_DOMAIN="";; esac
 DEF_DOMAIN=${OLD_DOMAIN:-${IP:+$IP.sslip.io}}
 
 echo
@@ -54,6 +56,9 @@ echo "Свой домен сначала направь A-записью на IP
 ask DOMAIN "Домен" "$DEF_DOMAIN"
 DOMAIN=$(printf '%s' "$DOMAIN" | sed -E 's#^https?://##; s#/.*$##' | tr 'A-Z' 'a-z')
 [ -n "$DOMAIN" ] || die "не удалось определить адрес сервера, укажи DOMAIN"
+if ! printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; then
+  warn "«$DOMAIN» не похоже на адрес сайта, беру $DEF_DOMAIN"; DOMAIN=$DEF_DOMAIN
+fi
 
 if [ -z "${BOT_TOKEN:-}" ] && [ -n "$OLD_TOKEN" ]; then BOT_TOKEN=$OLD_TOKEN; fi
 if [ -z "${BOT_TOKEN:-}" ] && [ "${WITH_TG:-}" = 1 ]; then
