@@ -37,7 +37,7 @@ const TASKS = [
   { id: 'bot', n: 'Запусти бота', rw: 150, tg: 1 },
   { id: 'share', n: 'Поделись игрой с другом', rw: 30 },
   { id: 'home', n: 'Добавь игру на главный экран', rw: 200, tg: 1 },
-  { id: 'apk', n: 'Установи приложение для Android', rw: 100 },
+  { id: 'apk', n: 'Установи приложение для Android', rw: 300 },
   { id: 'ref1', n: 'Пригласи друга', g: 1, rw: 300 },
   { id: 'ref5', n: 'Пригласи 5 друзей', g: 5, rw: 2000 },
   { id: 'ref20', n: 'Пригласи 20 друзей', g: 20, rw: 10000 }];
@@ -189,7 +189,7 @@ const annNow = () => { const a = metaGet('ann'); return a && a.text && (!a.until
 let BOT = '';
 const refLink = id => BOT ? `https://t.me/${BOT}?start=r${id}` : PUBLIC_URL ? `${PUBLIC_URL}/?ref=${id}` : '';
 function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, role: u.role || '', tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
-const cfg = () => ({ bot: BOT, channel: CHANNEL, apk: '/app.apk', tasks: TASKS.filter(taskOn), daily: DAILY, welcome: REF_WELCOME, refBonus: REF_ACTIVE, refOpens: ACTIVE_OPENS });
+const cfg = () => ({ webOpens: 30, bot: BOT, channel: CHANNEL, apk: '/app.apk', tasks: TASKS.filter(taskOn), daily: DAILY, welcome: REF_WELCOME, refBonus: REF_ACTIVE, refOpens: ACTIVE_OPENS });
 function refCheck(u) {
   if (!u.ref || u.active || u.S.refBad || u.S.opened < ACTIVE_OPENS) return;
   const r = load(u.ref); if (!r) return;
@@ -423,8 +423,8 @@ const H = {
     if (now >= S.wheelAt) S.wheelAt = now + DAY; else S.spins--;
     S.bal += SEC[i].v; return { i, v: SEC[i].v };
   },
-  bottles(u) { const S = u.S; if (Date.now() < S.bottleAt) return { err: 'Бутылки ещё не накопились' };
-    if ((S.ds.bt || 0) >= BOTTLES_DAY) return { err: `Пункт приёма на сегодня закрыт: не больше ${BOTTLES_DAY} сдач в день` }; S.ds.bt = (S.ds.bt || 0) + 1; S.bal += 25; S.bottles++; S.bottleAt = Date.now() + 30000; return {}; },
+  bottles(u, b) { const S = u.S; if (Date.now() < S.bottleAt) return { err: 'Бутылки ещё не накопились' };
+    if ((S.ds.bt || 0) >= BOTTLES_DAY) return { err: `Пункт приёма на сегодня закрыт: не больше ${BOTTLES_DAY} сдач в день` }; S.ds.bt = (S.ds.bt || 0) + 1; S.bal += b && b.app ? 50 : 25; S.bottles++; S.bottleAt = Date.now() + 30000; return {}; },
   claim(u, b) { const S = u.S, q = QUESTS.find(x => x.id === b.q); if (!q || S.qd.includes(q.id) || q.f(S) < q.g) return { err: 'Задание ещё не выполнено' }; S.qd.push(q.id); S.bal += q.rw; return { rw: q.rw }; },
   dclaim(u, b) { const S = u.S, q = DQ.find(x => x.id === b.q); if (!q || S.dq.includes(q.id) || (S.ds[q.id] || 0) < q.g) return { err: 'Задание ещё не выполнено' }; S.dq.push(q.id); S.bal += q.rw; return { rw: q.rw }; },
   promo(u, b) {
@@ -444,10 +444,10 @@ const H = {
   inf(u, b) { const S = u.S; if (!S.codes.includes('МУСОРКОРОЛЬ')) return { err: 'Нет такого режима' }; S.inf = !!b.on; return {}; },
   name(u, b) { const e = claimName(u, b.name, u.role === 'admin'); return e ? { err: e } : {}; },
   adm(u, b) { return admin(u, b); },
-  daily(u) {
+  daily(u, b) {
     const S = u.S, t = today(); if (S.daily === t) return { err: 'Сегодня награда уже получена' };
     S.streak = S.daily === dayStr(Date.now() - DAY) ? S.streak + 1 : 1; S.daily = t;
-    const rw = DAILY[Math.min(S.streak, 7) - 1]; S.bal += rw; return { rw, streak: S.streak };
+    const rw = DAILY[Math.min(S.streak, 7) - 1] * (b && b.app ? 2 : 1); S.bal += rw; return { rw, streak: S.streak, app: !!(b && b.app) };
   },
   tcode(u) {
     // код переноса аккаунта: 12 символов без похожих букв, действует 7 дней, один раз
@@ -602,6 +602,22 @@ function admin(u, b) {
     case 'log': return { log: Q.logList.all().map(l => ({ at: l.at, who: l.who, act: l.act, target: l.target, tname: l.tname, info: l.info })) };
   }
   return { err: 'Неизвестная команда' };
+}
+/* ---------- браузер на Android: ограничения, которые снимает приложение ---------- */
+const WEB_OPENS = 30;
+const webLock = b => !b.app && !!b.and;
+{
+  const open0 = H.open;
+  H.open = async (u, b) => {
+    const buy = !['demo', 'free'].includes(b.mode);
+    if (buy && webLock(b)) {
+      if (int(b.n, 1, 5) > 1) return { err: 'Открывать по несколько ящиков сразу можно в приложении', lock: 'multi' };
+      if ((u.S.ds.wo || 0) >= WEB_OPENS) return { err: `В браузере сегодня можно открыть ${WEB_OPENS} ящиков. В приложении лимита нет`, lock: 'limit' };
+    }
+    const r = await open0(u, b);
+    if (buy && webLock(b) && r && !r.err) u.S.ds.wo = (u.S.ds.wo || 0) + 1;
+    return r;
+  };
 }
 async function onAct(u, b) {
   checkDay(u.S);

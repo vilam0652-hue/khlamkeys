@@ -213,6 +213,28 @@ h3.grp .tm{font-family:Rubik,sans-serif;font-size:14px;background:#3a1a14;color:
 .inv .it svg{width:60px;height:60px}
 .inv .it button{margin-top:6px;min-height:36px;padding:0 10px;font-size:13px;width:100%}
 button.it{color:inherit;font:inherit;border:0;border-bottom:5px solid var(--r);cursor:pointer}
+.appb{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;text-decoration:none;font-weight:700;color:#1a1405;background:linear-gradient(180deg,#ffd968,#f2b62c);box-shadow:0 3px 0 #a87708;white-space:nowrap}
+.appb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.appb em{font-style:normal;font-size:12px;background:#1a1405;color:#ffd968;border-radius:99px;padding:1px 7px}
+.appstrip{display:flex;align-items:center;gap:10px;margin:10px max(4vw,16px) 0;padding:10px 14px;border-radius:12px;text-decoration:none;color:inherit;background:linear-gradient(90deg,rgba(242,182,44,.22),rgba(242,182,44,.06));border:1px solid rgba(242,182,44,.5)}
+.appstrip img{width:36px;height:36px;border-radius:9px;flex:none}.appstrip b{color:var(--c4)}.appstrip span{flex:1;font-size:14px;line-height:1.3}
+.appstrip i{font-style:normal;font-weight:700;background:var(--c4);color:#1a1405;border-radius:9px;padding:6px 10px;white-space:nowrap;font-size:14px}
+.apphero{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:22px}.apphero img{width:120px;height:120px;border-radius:28px;box-shadow:0 10px 40px rgba(242,182,44,.35);animation:floaty 3s ease-in-out infinite}
+@keyframes floaty{50%{transform:translateY(-6px) rotate(-2deg)}}
+.appdl{display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;min-height:56px;border-radius:14px;background:linear-gradient(180deg,#ffd968,#f2b62c);color:#1a1405;box-shadow:0 5px 0 #a87708;font-size:20px;padding:0 26px;animation:pulseg 2.2s ease-in-out infinite}
+.appdl svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes pulseg{50%{box-shadow:0 5px 0 #a87708,0 0 0 8px rgba(242,182,44,.18)}}
+.cmp{width:100%;min-width:0!important;table-layout:fixed}.cmp th:first-child{width:40%}.cmp th{overflow-wrap:normal!important;font-size:13px}.cmp td,.cmp th{padding:10px 6px;overflow-wrap:anywhere}.cmp td:nth-child(2){color:var(--mute)}.cmp td:nth-child(3){color:var(--c1);font-weight:700}
+.appm{position:fixed;inset:0;z-index:60;background:rgba(4,10,6,.72);display:grid;place-items:center;padding:16px;animation:rise .25s}
+.appmc{position:relative;max-width:420px;width:100%;background:var(--deep);border:2px solid var(--c4);border-radius:20px;padding:24px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.appmc img{width:96px;height:96px;border-radius:22px;margin:-60px auto 8px;display:block;box-shadow:0 8px 30px rgba(242,182,44,.4)}
+.appmc h2{margin:6px 0 6px;font-size:23px}.appmc p{color:var(--mute);margin:0 0 12px}
+.perks{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}.perks li{background:var(--panel);border-radius:10px;padding:8px 12px}.perks li b{color:var(--c4)}
+.appmc .appdl{width:100%}.appmc .later{margin-top:10px;background:none;border:0;color:var(--mute);min-height:40px;font-size:15px}
+.appmc .x{position:absolute;top:8px;right:8px;background:none;border:0;color:var(--mute);font-size:20px;min-width:40px;min-height:40px}
+.wlim{margin:8px 0 0;font-size:14px;color:var(--mute);text-align:center}.wlim a{color:var(--c4)}
+.seg .lk{opacity:.55}.seg .lk::after{content:"🔒";font-size:11px;margin-left:2px}
+@media(max-width:640px){#appb span{display:none}.appb{padding:0 10px}}
 .atabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.atabs button,.afl button{min-height:40px;padding:0 14px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);font-size:15px}
 .atabs button[aria-pressed=true],.afl button[aria-pressed=true]{background:var(--c4);border-color:var(--c4);color:#1a1405}
 .afl{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0}
@@ -425,6 +447,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
     <button class="ghost burger" id="burger" type="button" aria-label="Открыть меню"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <a class="logo mlogo" href="#cases"><img src="img/logo.webp" width="44" height="44" alt="" style="flex:none;border-radius:11px;display:block"><div><h1>Хламкейс</h1><small>дроп со свалки</small></div></a>
     <button class="ghost sndb" id="snd" type="button" aria-label="Звук" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+    <a class="appb" id="appb" href="#app" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></svg><span>Установить приложение</span></a>
     <button class="ghost" id="bottles" type="button">Сдать бутылки +25</button>
     <a class="lv" href="#bonus" title="Уровень"><span class="num" id="lvn">1</span><div><small id="lvt">уровень</small><div class="bar"><i id="lvb"></i></div></div></a>
     <div class="bal" id="balbox" aria-live="polite"><svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f2b62c"/><circle cx="12" cy="12" r="7" fill="none" stroke="#a87708" stroke-width="2"/></svg><span class="num" id="bal">0</span></div>
@@ -433,7 +456,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
   <div class="hz"></div>
 </header>
 
-<main><div class="annb" id="annb" hidden><span></span><button type="button" aria-label="Закрыть объявление">✕</button></div>
+<main><a class="appstrip" id="appstrip" href="#app" hidden><img src="img/logo.webp" alt=""><span><b>В приложении больше:</b> награды ×2, бутылки ×2, без лимита ящиков и +300 монет за установку</span><i>Скачать</i></a><div class="annb" id="annb" hidden><span></span><button type="button" aria-label="Закрыть объявление">✕</button></div>
 <section class="view" id="v-cases">
   <div class="band stage"><div class="wrap">
     <div class="crate" id="crate"></div>
@@ -604,6 +627,25 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
   </div>
 </div></section>
 
+<section class="view band" id="v-app" hidden><div class="wrap">
+  <div class="apphero"><img src="img/logo.webp" alt="Хламкейс"><div style="flex:1;min-width:240px"><h2 class="sec">Хламкейс в приложении</h2><p class="lead" style="margin:0 0 14px">Тот же аккаунт и та же свалка, только больше монет и никаких ограничений. Файл весит меньше 1 МБ.</p>
+    <a class="go appdl" href="https://github.com/vilam0652-hue/khlamkeys/releases/latest/download/khlamkeys.apk" data-dl><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Скачать для Android</a>
+    <p id="appos" class="lead" style="margin:10px 0 0;font-size:14px">Бесплатно · Android 8 и новее</p></div></div>
+  <h2 class="sec">Что даёт приложение</h2>
+  <div class="scroll"><table class="top10 cmp"><thead><tr><th></th><th>Браузер</th><th>Приложение</th></tr></thead><tbody>
+    <tr><td>Ящиков в день</td><td>30</td><td>без лимита</td></tr>
+    <tr><td>По 5 ящиков за раз</td><td>нет</td><td>да</td></tr>
+    <tr><td>Ежедневная награда</td><td>обычная</td><td>×2</td></tr>
+    <tr><td>Сдать бутылки</td><td>+25</td><td>+50</td></tr>
+    <tr><td>Бонус за установку</td><td>—</td><td>+300</td></tr>
+    <tr><td>Иконка на экране</td><td>—</td><td>да</td></tr>
+    <tr><td>Во весь экран</td><td>—</td><td>да</td></tr>
+  </tbody></table></div>
+  <p class="lead" style="margin-top:8px;font-size:14px">Лимит ящиков и открытие по одному действуют в браузере на Android.</p>
+  <h2 class="sec" style="margin-top:24px">Как установить</h2>
+  <ol class="howto"><li>Нажми «Скачать для Android» и дождись загрузки файла khlamkeys.apk.</li><li>Открой файл. Если телефон спросит, разреши установку из этого источника: так ставятся все приложения не из Play Маркета.</li><li>Запусти Хламкейс с главного экрана. Чтобы перенести прогресс, возьми код в Профиле → «Перенос аккаунта» и введи его в приложении.</li></ol>
+</div></section>
+
 <section class="view band" id="v-admin" hidden><div class="wrap">
   <h2 class="sec">Админка</h2>
   <div class="atabs">
@@ -633,6 +675,9 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
 </div></section>
 </main>
 
+<div class="appm" id="appm" hidden role="dialog" aria-modal="true" aria-labelledby="appmt"><div class="appmc"><button class="x" type="button" id="appmx" aria-label="Закрыть">✕</button><img src="img/logo.webp" alt=""><h2 id="appmt"></h2><p id="appmp"></p>
+  <ul class="perks"><li>Ежедневная награда <b>×2</b></li><li>Бутылки <b>+50</b> вместо +25</li><li>Ящики <b>без лимита</b> и по 5 за раз</li><li><b>+300 монет</b> за первый вход из приложения</li></ul>
+  <a class="go appdl" href="https://github.com/vilam0652-hue/khlamkeys/releases/latest/download/khlamkeys.apk" data-dl><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Скачать приложение</a><br><button class="later" type="button" id="appml">Позже</button></div></div>
 <footer id="foot">Игра без реальных денег: монеты игровые, купить или вывести их нельзя. Соперники в ленте, батлах, краше и топе — боты. Прогресс хранится в этом браузере.</footer>
 </div>
 </div>
@@ -803,7 +848,8 @@ let S,sel='box',busy=false,uid=1,bottleAt=0,uSrc=[],uDst=null,uAng=0,cSel=[],LAS
 const BT={cases:['bag','box'],n:2,crazy:false};
 let CR={on:false,m:1,t:0},CH=[],MN={on:false,n:3,open:[],mines:[],dead:-1};
 let ON=false,TOK='',MEI=null,CFG=null,LOBBY=[],TOPR=null,SK=0,CRS=null,pend=false;const TKS={};
-const IS_APP=/KhlamkeysApp/.test(navigator.userAgent);
+const IS_APP=/KhlamkeysApp/.test(navigator.userAgent),IS_AND=!IS_APP&&/Android/i.test(navigator.userAgent);
+const WLOCK=()=>ON&&IS_AND,WEB_OPENS=30;
 const sNow=()=>Date.now()+SK;
 const fresh=()=>({bal:600,inv:[],log:[],opened:0,spent:0,earned:0,best:null,bestV:0,found:[],sold:0,ups:0,upw:0,bottles:0,qd:[],codes:[],inf:false,fast:false,multi:1,xp:0,lvl:1,spins:1,wheelAt:0,freeAt:0,battles:0,bwins:0,contracts:0,crashes:0,crashBest:0,mtiles:0,rads:0,day:'',dq:[],ds:{}});
 const save=()=>{try{ON?localStorage.setItem(KEY+'-p',JSON.stringify({fast:S.fast,multi:S.multi,mini:S.mini,mute:S.mute})):localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -866,10 +912,10 @@ const wheelReady=()=>sNow()>=S.wheelAt||S.spins>0;
 const left=t=>{const s=Math.max(0,Math.ceil((t-sNow())/1000)),h=s/3600|0,m=(s%3600)/60|0,ss=s%60;return h?`${h} ч ${m} мин`:`${m}:${String(ss).padStart(2,'0')}`};
 
 /* ---------- online ---------- */
-async function api(a,b={}){try{const r=await fetch('api/act',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOK},body:JSON.stringify({...b,a,app:IS_APP})});const j=await r.json();if(j.relogin){location.reload();return{err:'Сессия устарела'}}if(j.banned)showBan(j.banned);return j}catch(e){return{err:'Нет связи с сервером. Проверь интернет.'}}}
+async function api(a,b={}){try{const r=await fetch('api/act',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOK},body:JSON.stringify({...b,a,app:IS_APP,and:IS_AND})});const j=await r.json();if(j.relogin){location.reload();return{err:'Сессия устарела'}}if(j.banned)showBan(j.banned);return j}catch(e){return{err:'Нет связи с сервером. Проверь интернет.'}}}
 function applyState(st){const old=S&&S.lvl,p={fast:S?S.fast:false,multi:S?S.multi:1,mini:S?S.mini:false,mute:S?S.mute:false};S=Object.assign(fresh(),st,p);bottleAt=S.bottleAt||0;if(old&&S.lvl>old)lvUp(S.lvl,S.lvl*100);all();}
 function sync(r){if(!r)return;if(r.me){MEI=r.me;ME=esc(MEI.name);if($('fold'))admNav();}if(r.state)applyState(r.state);}
-async function act(a,b){pend=true;const r=await api(a,b);pend=false;if(r.err)note(r.err);sync(r);return r}
+async function act(a,b){pend=true;const r=await api(a,b);pend=false;if(r.err)note(r.err);if(r.lock)appModal(r.lock);sync(r);return r}
 async function goOnline(){
   if(location.protocol==='file:'||BAN)return false;
   try{const c=new AbortController();setTimeout(()=>c.abort(),2500);const p=await fetch('api/ping',{cache:'no-store',signal:c.signal});if(!p.ok||!(await p.json()).ok)return false}catch(e){return false}
@@ -908,7 +954,7 @@ const TKL={sub:'Подписаться',bot:'Открыть бота',share:'П�
 function renderSoc(){const el=$('soc');el.hidden=!ON;if(!ON)return;const m=MEI;
   const cur=Math.min(S.dailyReady?S.dailyNext:S.streak,7)||1;
   $('streak').innerHTML=CFG.daily.map((rw,i)=>{const d=i+1,got=S.dailyReady?d<cur:d<=cur,now=S.dailyReady&&d===cur;return`<div class="${got?'got':''}${now?' now':''}"><small>День ${d}</small><b>+${fmt(rw)}</b></div>`}).join('');
-  $('daily').disabled=!S.dailyReady;$('daily').textContent=S.dailyReady?`Забрать +${fmt(CFG.daily[cur-1])}`:'Следующая награда завтра';
+  $('daily').disabled=!S.dailyReady;$('daily').textContent=S.dailyReady?`Забрать +${fmt(CFG.daily[cur-1]*(IS_APP?2:1))}${IS_APP?' (×2 в приложении)':''}`:'Следующая награда завтра';
   $('friends').innerHTML=`<p style="margin:0">Зови друзей по своей ссылке. Другу сразу +${fmt(CFG.welcome)} монет на старт, тебе +${fmt(CFG.refBonus)}, когда он откроет ${CFG.refOpens} ящика. За 1, 5 и 20 друзей — большие награды ниже.</p>
   ${m.link?`<div class="reflink"><input class="f" readonly value="${esc(m.link)}" id="reflink" aria-label="Твоя ссылка для друзей"><button class="ghost" type="button" id="refcopy">Копировать</button><button class="go" type="button" id="refshare">Пригласить</button></div>`:'<p style="color:var(--mute)">Ссылка для друзей появится, когда у сервера будет адрес.</p>'}
   <div class="fstat"><div><b>${fmt(m.refs)}</b>пришли по ссылке</div><div><b>${fmt(m.active)}</b>уже играют</div></div>`;
@@ -939,10 +985,11 @@ function renderTop(){setBal();$('balbox').classList.toggle('inf',S.inf);
   const bb=(wheelReady()?1:0)+(freeReady()?1:0),dr=ON&&S.dailyReady?1:0;setB('tq',ready+dr||'');setB('tb',bb||'');setB('more',ready+dr+bb||'');}
 
 /* ---------- cases ---------- */
-function renderCrate(){const c=curCase(),n=S.multi,cost=c.p*n;
+function renderCrate(){if(WLOCK()&&S.multi>1)S.multi=1;const c=curCase(),n=S.multi,cost=c.p*n;
   $('crate').innerHTML=`${crateSvg(c.k)}<h2>${c.n}</h2><p>Цена: <b style="color:var(--c4)">${fmt(c.p)}</b> монет${S.inf?' · бесплатно':''}</p>
-  <div class="seg" role="group" aria-label="Сколько ящиков">${[1,2,3,4,5].map(k=>`<button class="ghost" type="button" data-x="${k}" aria-pressed="${k===n}">×${k}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="Сколько ящиков">${[1,2,3,4,5].map(k=>`<button class="ghost" type="button" data-x="${k}" aria-pressed="${k===n}"${WLOCK()&&k>1?' class="ghost lk" title="В приложении"':''}>×${k}</button>`).join('')}</div>
   <div class="row"><button class="go" id="open" type="button" ${busy||!canPay(cost)?'disabled':''}>${canPay(cost)?`Открыть за ${fmt(cost)}`:'Не хватает монет'}</button>${canPay(cost)?'':'<a class="ghost" href="#bonus" style="display:inline-flex;align-items:center;padding:0 14px;border-radius:12px;text-decoration:none;color:inherit;min-height:44px">Где взять монеты</a>'}<button class="ghost" id="demo" type="button" ${busy?'disabled':''}>Пробная прокрутка</button></div><p class="hint">Пробел — открыть · 1–5 — сколько ящиков · D — проба</p>`;
+  if(WLOCK()){const l=Math.max(0,WEB_OPENS-((S.ds&&S.ds.wo)||0));$('crate').insertAdjacentHTML('beforeend',`<p class="wlim">В браузере сегодня осталось ящиков: <b>${l}</b> из ${WEB_OPENS} · <a href="#app">без лимита в приложении</a></p>`)}
   const t=c.w.reduce((a,b)=>a+b,0);
   $('odds').innerHTML=c.w.map((w,i)=>w?`<span style="--r:${R[i].c}">${R[i].n} ${(w/t*100).toLocaleString('ru-RU',{maximumFractionDigits:1})}%</span>`:'').join('');
   $('freeslot').innerHTML=freeReady()?`<a class="freeb" href="#bonus">${coin.replace('<svg','<svg width="20" height="20"')} Бесплатный ящик готов</a>`:'';
@@ -959,7 +1006,7 @@ function lock(on){busy=on;document.querySelectorAll('.cs,#sellc,#sella,[data-sel
 async function open(mode){if(busy)return;const free=mode==='free',demo=mode==='demo',c=free?freeCase():curCase(),n=free?1:S.multi,cost=c.p*n;
   if(mode==='buy'&&!canPay(cost)){note('Не хватает монет. Сдай бутылки или крути колесо в «Бонусах»');return}if(free&&!freeReady())return;
   lock(true);$('res').hidden=true;hap('medium');sfx('open');let pre=null,oR=null;
-  if(ON){const r=await api('open',{mode,c:c.id,n});if(r.err){note(r.err);busy=false;all();return}
+  if(ON){const r=await api('open',{mode,c:c.id,n});if(r.err){note(r.err);if(r.lock)appModal(r.lock);busy=false;all();return}
     if(!Array.isArray(r.wins)||!r.wins.every(w=>byId[w.id])){busy=false;sync(r);all();return}
     pre=r.wins.map(w=>({it:byId[w.id],rad:!!w.rad,x:w.u?{id:w.id,u:w.u,rad:w.rad}:null}));oR=r;if(r.state){S.bal=r.state.bal;S.inf=r.state.inf;setBal();}}
   else{if(mode==='buy'){pay(cost);S.opened+=n;S.ds.op=(S.ds.op||0)+n;}
@@ -1221,7 +1268,7 @@ function note(txt){const t=$('toast');t.style.setProperty('--r','var(--c4)');t.i
 function all(){checkDay();renderTop();renderCrate();renderShelf();renderInv();renderLog();renderStats();renderColl();renderQuests();renderPromo();renderUpg();renderContract();renderBonus();renderTop10();renderCrashUi();renderMines();renderSoc();renderProfile();if($('bsetup').hidden===false){renderBattleSetup();renderLobby();}$('fast').checked=$('fast2').checked=S.fast;$('snd').setAttribute('aria-pressed',!S.mute);$('snd2').checked=!S.mute;save();}
 
 /* ---------- events ---------- */
-$('crate').onclick=e=>{const x=e.target.closest('[data-x]');if(x&&!busy){S.multi=+x.dataset.x;renderCrate();pose();save();return}
+$('crate').onclick=e=>{const x=e.target.closest('[data-x]');if(x&&WLOCK()&&+x.dataset.x>1){appModal('multi');return}if(x&&!busy){S.multi=+x.dataset.x;renderCrate();pose();save();return}
   if(e.target.closest('#open'))open('buy');else if(e.target.closest('#demo'))open('demo');};
 $('shelf').onclick=e=>{const b=e.target.closest('[data-c]');if(!b||busy)return;sel=b.dataset.c;all();pose();scrollTo({top:0,behavior:quick()?'auto':'smooth'});};
 $('ressell').onclick=()=>{sell(x=>LAST.includes(x.u));$('res').hidden=true;};
@@ -1232,7 +1279,7 @@ document.addEventListener('keydown',e=>{if(!S)return;if(e.key==='Escape'){$('res
   if($('v-cases').hidden||e.target.closest('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   const onBtn=e.target.tagName==='BUTTON'||e.target.tagName==='A';
   if(e.code==='Space'&&!onBtn){e.preventDefault();$('res').hidden=true;open('buy');}
-  else if(/^[1-5]$/.test(e.key)&&!busy){S.multi=+e.key;renderCrate();pose();save();}
+  else if(/^[1-5]$/.test(e.key)&&!busy&&!(WLOCK()&&e.key>1)){S.multi=+e.key;renderCrate();pose();save();}
   else if(e.code==='KeyD'){$('res').hidden=true;open('demo');}});
 $('isearch').oninput=renderInv;
 $('inv').onclick=e=>{const b=e.target.closest('[data-sell]');if(b&&!busy)sell(x=>x.u===b.dataset.sell);};
@@ -1295,7 +1342,7 @@ const setFast=e=>{S.fast=e.target.checked;save();$('fast').checked=$('fast2').ch
 $('fast').onchange=setFast;$('fast2').onchange=setFast;
 $('reset').onclick=()=>{const b=$('reset');if(b.dataset.c){S=fresh();checkDay();uSrc=[];uDst=null;cSel=[];delete b.dataset.c;b.textContent='Начать заново';all();pose();}else{b.dataset.c=1;b.textContent='Точно? Нажми ещё раз';setTimeout(()=>{delete b.dataset.c;b.textContent='Начать заново'},3000);}};
 function tickBottles(){const left=Math.ceil((bottleAt-sNow())/1000);['bottles','bottles2'].forEach(id=>{const b=$(id);
-  if(left>0){b.disabled=true;b.textContent=`Бутылки через ${left} с`;}else{b.disabled=false;b.textContent='Сдать бутылки +25';}});if(left>0)setTimeout(tickBottles,500);}
+  if(left>0){b.disabled=true;b.textContent=`Бутылки через ${left} с`;}else{b.disabled=false;b.textContent='Сдать бутылки +'+(ON&&IS_APP?50:25);}});if(left>0)setTimeout(tickBottles,500);}
 const bottles=async()=>{if(Date.now()<bottleAt)return;if(ON){bottleAt=Date.now()+30000;tickBottles();await act('bottles');tickBottles();return}S.bal+=25;S.bottles++;bottleAt=Date.now()+30000;all();tickBottles();};
 $('bottles').onclick=bottles;$('bottles2').onclick=bottles;
 setInterval(()=>{if(!S)return;if(!$('v-bonus').hidden&&!busy)renderBonus();renderTop();},1000);
@@ -1378,8 +1425,20 @@ $('aaoff').onclick=async()=>{const r=await adm('ann',{text:''});if(!r.err)admDas
 const LOGN={ban:'бан',unban:'разбан',kick:'выкинул из сети',rename:'сменил имя',coins:'монеты',item:'выдал предмет',inf:'бесконечные монеты',role:'роль',ann:'объявление',promo:'создал промокод',promoDel:'удалил промокод'};
 async function admLog(){const r=await adm('log');if(!r.log)return;
   $('alog').innerHTML=r.log.length?`<table class="top10"><thead><tr><th>Когда</th><th>Кто</th><th>Что</th><th>Кому</th><th>Подробно</th></tr></thead><tbody>${r.log.map(l=>`<tr><td>${tDate(l.at)}</td><td>${esc(l.who||'')}</td><td>${LOGN[l.act]||esc(l.act)}</td><td>${l.target?esc(l.tname||'#'+l.target):''}</td><td>${esc(l.info||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Пока пусто</div>'}
-const VIEWS=['cases','battles','upg','contract','crash','mines','bonus','inventory','collection','quests','top','promo','profile','admin'];
-function route(){if(!S)return;let v=location.hash.slice(1);if(v==='upgrade')v='upg';if(!VIEWS.includes(v)||(v==='admin'&&!isStaff()))v='cases';
+/* ---------- приложение: зовём установить ---------- */
+const APPM={multi:['Открывай по 5 ящиков сразу','В браузере на Android ящики открываются по одному. В приложении — до пяти за раз, и награды больше.'],
+  limit:['Лимит браузера на сегодня всё','В браузере на Android можно открыть 30 ящиков в день. В приложении лимита нет, а ежедневная награда в два раза больше.'],
+  promo:['Хламкейс лучше в приложении','Тот же аккаунт, но больше монет. Установка занимает минуту.']};
+function appModal(k){if(IS_APP)return;const m=APPM[k]||APPM.promo;$('appmt').textContent=m[0];$('appmp').textContent=m[1];$('appm').hidden=false;try{localStorage.setItem(KEY+'-appm',Date.now())}catch(e){}}
+const appClose=()=>{$('appm').hidden=true};
+$('appmx').onclick=$('appml').onclick=appClose;$('appm').onclick=e=>{if(e.target===$('appm'))appClose()};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-dl]');if(a)setTimeout(()=>{appClose();note('Файл скачивается. Открой его из уведомления или папки «Загрузки»')},300)});
+function appPromo(){if(IS_APP)return;$('appb').hidden=false;$('appstrip').hidden=!IS_AND;
+  if(!IS_AND)$('appos').textContent='Приложение для Android. Открой эту страницу на телефоне с Android, чтобы скачать. На iPhone играй в браузере.';
+  let last=0;try{last=+localStorage.getItem(KEY+'-appm')||0}catch(e){}
+  if(IS_AND&&Date.now()-last>12*3600e3)setTimeout(()=>{if($('appm').hidden&&!busy&&!BAN)appModal('promo')},25000)}
+const VIEWS=['cases','battles','upg','contract','crash','mines','bonus','inventory','collection','quests','top','promo','profile','admin','app'];
+function route(){if(!S)return;let v=location.hash.slice(1);if(v==='upgrade')v='upg';if(!VIEWS.includes(v)||(v==='admin'&&!isStaff())||(v==='app'&&IS_APP))v='cases';
   VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);const ve=$('v-'+v);ve.classList.remove('enter');void ve.offsetWidth;ve.classList.add('enter');$('app').classList.remove('open');
   document.querySelectorAll('#side a:not(.logo),#bnav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(inTG&&TG.BackButton){try{v==='cases'?TG.BackButton.hide():TG.BackButton.show()}catch(e){}}
@@ -1409,9 +1468,10 @@ collection:'<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19l1-5.8L3.5 
 top:'<path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3M12 14v4M8 21h8"/>',
 profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/>',
 admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+app:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/>',
 more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
 const svgI=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg>`;
-const NAV=[['Игры',[['cases','Ящики'],['battles','Батлы','hot'],['upg','Апгрейд'],['contract','Контракты'],['crash','Краш'],['mines','Сапёр']]],['Награды',[['bonus','Бонусы','','tb'],['quests','Задания','','tq'],['promo','Промокоды']]],['Моё',[['inventory','Инвентарь','','tinv'],['collection','Коллекция'],['top','Топ свалки'],['profile','Профиль']]]];
+const NAV=[...(IS_APP?[]:[['Приложение',[['app','Установить приложение','hot']]]]),['Игры',[['cases','Ящики'],['battles','Батлы','hot'],['upg','Апгрейд'],['contract','Контракты'],['crash','Краш'],['mines','Сапёр']]],['Награды',[['bonus','Бонусы','','tb'],['quests','Задания','','tq'],['promo','Промокоды']]],['Моё',[['inventory','Инвентарь','','tinv'],['collection','Коллекция'],['top','Топ свалки'],['profile','Профиль']]]];
 $('side').innerHTML=`<a class="logo" href="#cases"><img src="img/logo.webp" width="44" height="44" alt="" style="flex:none;border-radius:11px;display:block"><div><h1>Хламкейс</h1><small>дроп со свалки</small></div></a>`
   +NAV.map(([g,l])=>`<div class="gl">${g}</div>`+l.map(([id,n,cls,b])=>`<a href="#${id}" class="${cls||''}" title="${n}">${svgI(id)}<span>${n}</span>${b?`<em data-b="${b}"></em>`:''}</a>`).join('')).join('')
   +`<button class="ghost fold" id="fold" type="button" aria-label="Свернуть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Свернуть меню</span></button>`;
@@ -1420,7 +1480,7 @@ $('fold').onclick=()=>{S.mini=!S.mini;$('app').classList.toggle('mini',S.mini);s
 $('burger').onclick=$('more').onclick=()=>$('app').classList.add('open');
 $('scrim').onclick=()=>$('app').classList.remove('open');
 
-async function start(d){
+async function start(d){appPromo();
   if(await goOnline()||(/^https?:$/.test(location.protocol)&&!/github\.io$/.test(location.hostname)&&!window.claude&&await goOnline()))return startOnline();
   if(BAN)return;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -1438,7 +1498,7 @@ async function start(d){
   $('app').classList.toggle('mini',!!S.mini);renderWheelSvg();renderBattleSetup();all();route();ro.observe($('reels'));cro.observe($('cfig'));setTimeout(botTick,1500);
   window.claude?.hot?.snapshot?.(()=>S);
 }
-function startOnline(){checkDay();
+function startOnline(){checkDay();if(IS_APP){$('bottles').textContent='Сдать бутылки +50';}
   $('blead').textContent='Создай батл, и его увидят все игроки онлайн. Все открывают одинаковые ящики, у кого дроп дороже, тот забирает всё. Если за 20 секунд никто не зайдёт, места займут боты. В безумном режиме побеждает самый дешёвый дроп.';
   $('foot').textContent='Игра без реальных денег: монеты игровые, купить или вывести их нельзя. Прогресс хранится на сервере. В ленте, краше и батлах вместе с людьми играют боты.';
   if(inTG&&TG.onEvent)try{TG.onEvent('homeScreenAdded',()=>claimTask('home'))}catch(e){}
