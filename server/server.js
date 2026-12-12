@@ -30,14 +30,14 @@ const D = loadData();
 const { ITEMS, byId, CASES, byC, BOTS, QUESTS, DQ, PROMOS, SEC, DAY } = D;
 const EV_END = D.EV_END.getTime();
 const DAILY = [50, 75, 100, 150, 200, 300, 500];
-const REF_WELCOME = 300, REF_ACTIVE = 200, ACTIVE_OPENS = 3;
+const REF_WELCOME = 300, REF_ACTIVE = 200, ACTIVE_OPENS = 10, REF_PAID_MAX = 50, BOTTLES_DAY = 40;
 const MINE_COUNTS = [1, 2, 3, 5, 8, 12, 18, 24];
 const TASKS = [
   { id: 'sub', n: 'Подпишись на наш канал', rw: 500, tg: 1 },
   { id: 'bot', n: 'Запусти бота', rw: 150, tg: 1 },
-  { id: 'share', n: 'Поделись игрой с другом', rw: 100 },
+  { id: 'share', n: 'Поделись игрой с другом', rw: 30 },
   { id: 'home', n: 'Добавь игру на главный экран', rw: 200, tg: 1 },
-  { id: 'apk', n: 'Установи приложение для Android', rw: 300 },
+  { id: 'apk', n: 'Установи приложение для Android', rw: 100 },
   { id: 'ref1', n: 'Пригласи друга', g: 1, rw: 300 },
   { id: 'ref5', n: 'Пригласи 5 друзей', g: 5, rw: 2000 },
   { id: 'ref20', n: 'Пригласи 20 друзей', g: 20, rw: 10000 }];
@@ -56,14 +56,16 @@ const vOf = x => byId[x.id].v * (x.rad ? 2 : 1);
 const visible = c => !c.ev || Date.now() < EV_END;
 const canPay = (S, p) => S.inf || S.bal >= p;
 const mMult = (k, n) => { let m = 1; for (let i = 0; i < k; i++) m *= (25 - i) / (25 - n - i); return k ? m * .97 : 1; };
-const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+const ipKey = ip => { ip = String(ip || '').replace(/^::ffff:/, ''); return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip; };
+const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
 
 /* ---------- состояние игрока (та же схема, что в браузерной версии) ---------- */
 const blank = () => ({ bal: 600, inv: [], log: [], opened: 0, spent: 0, earned: 0, best: null, bestV: 0, found: [], sold: 0, ups: 0, upw: 0, bottles: 0, qd: [], codes: [], inf: false, xp: 0, lvl: 1, spins: 1, wheelAt: 0, freeAt: 0, battles: 0, bwins: 0, contracts: 0, crashes: 0, crashBest: 0, mtiles: 0, rads: 0, day: '', dq: [], ds: {}, daily: '', streak: 0, tasks: [], mn: null, bottleAt: 0 });
 function fresh() { const S = blank(); for (const id of ['slipper', 'peel', 'paper', 'phone', 'tree']) gain(S, byId[id], false); return S; }
 function checkDay(S) { const d = today(); if (S.day !== d) { S.day = d; S.dq = []; S.ds = { op: 0, bw: 0, cx: 0, ct: 0, mt: 0 }; } }
 function addXp(S, p) { S.xp += p; const L = lvlOf(S.xp); while (S.lvl < L) { S.lvl++; S.bal += S.lvl * 100; S.spins++; } }
-function pay(S, p) { if (!S.inf) S.bal -= p; S.spent += p; addXp(S, p); }
+// опыт только за ящики и батлы: иначе награды за уровни окупали бы ставки в краше и сапёре
+function pay(S, p, xp) { if (!S.inf) S.bal -= p; S.spent += p; if (xp) addXp(S, p); }
 function pick(c) {
   const pool = ITEMS.filter(i => c.ev ? i.ev : !i.ev), t = c.w.reduce((a, b) => a + b, 0);
   let x = rand() * t, r = 0; for (; r < 4; r++) { if ((x -= c.w[r]) < 0) break; } while (!c.w[r]) r--;
@@ -89,7 +91,7 @@ function contractPick(T) {
   return rnd(ITEMS.slice().sort((a, b) => Math.abs(Math.log(a.v / t)) - Math.abs(Math.log(b.v / t))).slice(0, 3));
 }
 function pub(S) {
-  const o = { ...S }; o.mn = S.mn ? { bet: S.mn.bet, n: S.mn.n, open: S.mn.open } : null;
+  const o = { ...S }; delete o.ip; delete o.refBad; o.mn = S.mn ? { bet: S.mn.bet, n: S.mn.n, open: S.mn.open } : null;
   const y = dayStr(Date.now() - DAY); o.dailyReady = S.daily !== today(); o.dailyNext = S.daily === y || S.daily === today() ? (S.daily === today() ? S.streak : S.streak + 1) : 1;
   return o;
 }
@@ -113,6 +115,7 @@ const Q = {
   refCount: db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(active),0) AS a FROM users WHERE ref=?'),
   sesIns: db.prepare('INSERT INTO sessions(token,uid,created) VALUES(?,?,?)'),
   sesGet: db.prepare('SELECT uid FROM sessions WHERE token=?'),
+  sesTrim: db.prepare('DELETE FROM sessions WHERE uid=? AND token NOT IN (SELECT token FROM sessions WHERE uid=? ORDER BY created DESC LIMIT 10)'),
   botGet: db.prepare('SELECT * FROM bot_users WHERE tg=?'),
   botIns: db.prepare('INSERT INTO bot_users(tg,ref,started) VALUES(?,?,?) ON CONFLICT(tg) DO NOTHING'),
   top: {
@@ -130,8 +133,8 @@ function load(id) {
   USERS.set(id, u); return u;
 }
 function persist(u) { const S = u.S; Q.save.run(u.name, JSON.stringify(S), Math.round(S.bestV || 0), S.best || null, S.opened, S.lvl, S.inf ? 1 : 0, u.id); }
-function createUser(tg, guest, name, ref) {
-  const S = fresh(); if (ref) S.bal += REF_WELCOME;
+function createUser(tg, guest, name, ref, ip) {
+  const S = fresh(); S.ip = ipKey(ip); if (ref) S.bal += REF_WELCOME;
   const r = Q.ins.run(tg, guest, name, ref, Date.now(), JSON.stringify(S));
   const id = Number(r.lastInsertRowid);
   if (!name) { Q.setName.run('Игрок ' + id, id); }
@@ -142,9 +145,11 @@ const refLink = id => BOT ? `https://t.me/${BOT}?start=r${id}` : PUBLIC_URL ? `$
 function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
 const cfg = () => ({ bot: BOT, channel: CHANNEL, apk: '/app.apk', tasks: TASKS.filter(taskOn), daily: DAILY, welcome: REF_WELCOME, refBonus: REF_ACTIVE, refOpens: ACTIVE_OPENS });
 function refCheck(u) {
-  if (!u.ref || u.active || u.S.opened < ACTIVE_OPENS) return;
-  u.active = 1; Q.setActive.run(u.id);
+  if (!u.ref || u.active || u.S.refBad || u.S.opened < ACTIVE_OPENS) return;
   const r = load(u.ref); if (!r) return;
+  if (u.S.ip && r.S.ip && u.S.ip === r.S.ip) { u.S.refBad = 1; persist(u); return; } // тот же адрес — похоже на второй аккаунт
+  u.active = 1; Q.setActive.run(u.id);
+  if (Number(Q.refCount.get(r.id).a) > REF_PAID_MAX) return;
   r.S.bal += REF_ACTIVE; persist(r);
   sendTo(r.id, { t: 'state', state: pub(r.S), me: meInfo(r), note: `Твой друг ${u.name} начал играть: +${REF_ACTIVE} монет` });
 }
@@ -157,11 +162,11 @@ function checkInit(initData) {
   const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
   const h = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
   if (h.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(h), Buffer.from(hash))) return null;
-  const ad = +p.get('auth_date'); if (!ad || Date.now() / 1000 - ad > 7 * 86400) return null;
+  const ad = +p.get('auth_date'); if (!ad || Date.now() / 1000 - ad > 86400) return null;
   try { return { user: JSON.parse(p.get('user')), start: p.get('start_param') || '' }; } catch (e) { return null; }
 }
 async function tgApi(method, params) {
-  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(params || {}) });
+  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(params || {}), signal: AbortSignal.timeout(method === 'getUpdates' ? 45000 : 10000) });
   return r.json();
 }
 async function isMember(tg) {
@@ -195,7 +200,7 @@ async function botLoop() {
 
 /* ---------- живая лента, онлайн, SSE ---------- */
 const FEED = [], CLIENTS = new Set();
-const write = (c, o) => { try { c.res.write('data: ' + JSON.stringify(o) + '\n\n'); } catch (e) { } };
+const write = (c, o) => { try { if (c.res.writableLength > 1e6) { c.res.destroy(); CLIENTS.delete(c); return; } c.res.write('data: ' + JSON.stringify(o) + '\n\n'); } catch (e) { } };
 const broadcast = o => { o.now = Date.now(); for (const c of CLIENTS) write(c, o); };
 const sendTo = (uid, o) => { o.now = Date.now(); for (const c of CLIENTS) if (c.uid === uid) write(c, o); };
 const onlineCount = () => new Set([...CLIENTS].map(c => c.uid)).size;
@@ -244,7 +249,7 @@ setInterval(() => {
 const BATTLES = new Map(); let bseq = 0;
 const lobbyPub = () => [...BATTLES.values()].map(b => ({ id: b.id, cases: b.cases, n: b.n, crazy: b.crazy, cost: b.cost, owner: b.owner, players: b.players.map(p => p.nm), uids: b.players.map(p => p.uid || 0) }));
 const lobbyCast = () => broadcast({ t: 'lobby', list: lobbyPub() });
-function bPay(u, b) { const S = u.S; pay(S, b.cost); S.battles++; S.opened += b.cases.length; S.ds.op = (S.ds.op || 0) + b.cases.length; }
+function bPay(u, b) { const S = u.S; pay(S, b.cost, 1); S.battles++; S.opened += b.cases.length; S.ds.op = (S.ds.op || 0) + b.cases.length; }
 function fillBots(b) {
   if (!BATTLES.has(b.id)) return;
   const used = new Set(b.players.map(p => p.nm)), free = shuffle(BOTS).filter(n => !used.has(n));
@@ -277,9 +282,9 @@ const H = {
       if (Date.now() < S.freeAt) return { err: 'Бесплатный ящик ещё не готов' };
       c = freeCase(S); n = 1; S.freeAt = Date.now() + DAY; S.opened++; S.ds.op = (S.ds.op || 0) + 1;
     } else {
-      c = byC[b.c]; if (!c || !visible(c)) return { err: 'Такого ящика нет' };
+      c = Object.hasOwn(byC, String(b.c)) ? byC[b.c] : null; if (!c || !visible(c)) return { err: 'Такого ящика нет' };
       n = int(b.n, 1, 5); if (!n) return { err: 'Можно открыть от 1 до 5 ящиков' };
-      if (mode === 'buy') { const cost = c.p * n; if (!canPay(S, cost)) return { err: 'Не хватает монет' }; pay(S, cost); S.opened += n; S.ds.op = (S.ds.op || 0) + n; }
+      if (mode === 'buy') { const cost = c.p * n; if (!canPay(S, cost)) return { err: 'Не хватает монет' }; pay(S, cost, 1); S.opened += n; S.ds.op = (S.ds.op || 0) + n; }
     }
     const wins = [];
     for (let i = 0; i < n; i++) {
@@ -296,7 +301,7 @@ const H = {
     S.bal += sum; S.sold += n; return { n, sum };
   },
   upgrade(u, b) {
-    const S = u.S, xs = takeItems(S, b.src, 1, 5), t = byId[b.dst];
+    const S = u.S, xs = takeItems(S, b.src, 1, 5), t = Object.hasOwn(byId, String(b.dst)) ? byId[b.dst] : null;
     if (!xs || !t) return { err: 'Выбери свои предметы и цель' };
     const sv = xs.reduce((a, x) => a + vOf(x), 0); if (t.v <= sv) return { err: 'Цель должна быть дороже ставки' };
     const ch = Math.min(.95, sv / t.v * .92), win = rand() < ch, set = new Set(xs.map(x => x.u));
@@ -313,7 +318,7 @@ const H = {
   },
   bcreate(u, b) {
     const S = u.S; if (!Array.isArray(b.cases) || b.cases.length < 1 || b.cases.length > 6) return { err: 'Добавь от 1 до 6 ящиков' };
-    const cases = b.cases.map(String); if (!cases.every(id => byC[id] && visible(byC[id]))) return { err: 'Такого ящика нет' };
+    const cases = b.cases.map(String); if (!cases.every(id => Object.hasOwn(byC, id) && visible(byC[id]))) return { err: 'Такого ящика нет' };
     const n = int(b.n, 2, 4); if (!n) return { err: 'В батле от 2 до 4 игроков' };
     if ([...BATTLES.values()].some(x => x.owner === u.id)) return { err: 'У тебя уже есть открытый батл' };
     const cost = cases.reduce((a, id) => a + byC[id].p, 0); if (!canPay(S, cost)) return { err: 'Не хватает монет' };
@@ -335,6 +340,7 @@ const H = {
   cbet(u, b) {
     const S = u.S; if (CR.ph !== 'bet') return { err: 'Ставки на этот раунд закрыты' };
     if (CR.bets.some(x => x.uid === u.id)) return { err: 'Ставка уже сделана' };
+    if (CR.bets.length >= 150) return { err: 'В этом раунде мест нет, ставь в следующем' };
     const bet = int(b.bet, 10, 1e9); if (!bet) return { err: 'Ставка от 10 монет' }; if (!canPay(S, bet)) return { err: 'Не хватает монет' };
     const au = Number(b.auto); pay(S, bet); S.crashes++;
     CR.bets.push({ uid: u.id, nm: u.name, bet, auto: au >= 1.01 ? Math.min(500, Math.floor(au * 100) / 100) : 0, out: 0 }); crCast();
@@ -371,7 +377,8 @@ const H = {
     if (now >= S.wheelAt) S.wheelAt = now + DAY; else S.spins--;
     S.bal += SEC[i].v; return { i, v: SEC[i].v };
   },
-  bottles(u) { const S = u.S; if (Date.now() < S.bottleAt) return { err: 'Бутылки ещё не накопились' }; S.bal += 25; S.bottles++; S.bottleAt = Date.now() + 30000; return {}; },
+  bottles(u) { const S = u.S; if (Date.now() < S.bottleAt) return { err: 'Бутылки ещё не накопились' };
+    if ((S.ds.bt || 0) >= BOTTLES_DAY) return { err: `Пункт приёма на сегодня закрыт: не больше ${BOTTLES_DAY} сдач в день` }; S.ds.bt = (S.ds.bt || 0) + 1; S.bal += 25; S.bottles++; S.bottleAt = Date.now() + 30000; return {}; },
   claim(u, b) { const S = u.S, q = QUESTS.find(x => x.id === b.q); if (!q || S.qd.includes(q.id) || q.f(S) < q.g) return { err: 'Задание ещё не выполнено' }; S.qd.push(q.id); S.bal += q.rw; return { rw: q.rw }; },
   dclaim(u, b) { const S = u.S, q = DQ.find(x => x.id === b.q); if (!q || S.dq.includes(q.id) || (S.ds[q.id] || 0) < q.g) return { err: 'Задание ещё не выполнено' }; S.dq.push(q.id); S.bal += q.rw; return { rw: q.rw }; },
   promo(u, b) {
@@ -426,21 +433,22 @@ function auth(b, ip) {
     else {
       const bot = Q.botGet.get(tgd.user.id); ref = refId || (bot && bot.ref) || null;
       if (ref && !Q.byId.get(ref)) ref = null;
-      uid = createUser(tgd.user.id, null, cleanName(tgd.user.first_name) || null, ref);
+      uid = createUser(tgd.user.id, null, cleanName(tgd.user.first_name) || null, ref, ip);
     }
   } else {
     const g = String(b.guest || ''); const ex = g.length >= 20 && Q.byGuest.get(g);
     if (ex) uid = ex.id;
     else {
-      const now = Date.now(), list = (GUEST_RATE.get(ip) || []).filter(t => now - t < 3600e3);
+      const gk = ipKey(ip), now = Date.now(), list = (GUEST_RATE.get(gk) || []).filter(t => now - t < 3600e3);
       if (list.length >= 15) return { err: 'Слишком много новых аккаунтов с этого адреса, попробуй позже' };
-      list.push(now); GUEST_RATE.set(ip, list);
+      list.push(now); GUEST_RATE.set(gk, list);
       ref = refId && Q.byId.get(refId) ? refId : null;
-      const secret = newId(24); uid = createUser(null, secret, null, ref);
+      const secret = newId(24); uid = createUser(null, secret, null, ref, ip);
       var guest = secret;
     }
   }
   const u = load(uid), token = newId(24); Q.sesIns.run(token, uid, Date.now());
+  Q.sesTrim.run(uid, uid);
   if (b.app && !u.S.app) { u.S.app = 1; persist(u); }
   checkDay(u.S);
   return { token, guest, state: pub(u.S), me: meInfo(u), cfg: cfg() };
@@ -455,11 +463,23 @@ function allow(key, burst, rate) {
   b.t = Math.min(burst, b.t + (now - b.at) / 1000 * rate); b.at = now;
   if (b.t < 1) return false; b.t -= 1; return true;
 }
-setInterval(() => { const old = Date.now() - 600e3; for (const [k, b] of BUCKETS) if (b.at < old) BUCKETS.delete(k); }, 300e3);
+setInterval(() => {
+  const now = Date.now(), old = now - 600e3; for (const [k, b] of BUCKETS) if (b.at < old) BUCKETS.delete(k);
+  for (const [k, l] of GUEST_RATE) if (!l.some(t => now - t < 3600e3)) GUEST_RATE.delete(k);
+  const busyU = new Set([...CLIENTS].map(c => c.uid)); for (const b of BATTLES.values()) b.players.forEach(p => p.uid && busyU.add(p.uid)); CR.bets.forEach(b => b.uid && busyU.add(b.uid));
+  for (const id of USERS.keys()) if (!busyU.has(id) && !LOCKS.has(id)) USERS.delete(id);
+}, 300e3);
 const SESSION_TTL = 180 * DAY;
 setInterval(() => { try { db.prepare('DELETE FROM sessions WHERE created < ?').run(Date.now() - SESSION_TTL); } catch (e) { } }, 6 * 3600e3);
 const LOCKS = new Set(); // одно действие игрока за раз: защита от гонок двойным кликом и скриптами
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' data:; connect-src 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; base-uri 'none'; form-action 'self'";
+
+let HTML = null;
+function indexHtml() {
+  const f = path.join(ROOT, 'index.html'), m = fs.statSync(f).mtimeMs;
+  if (!HTML || HTML.m !== m) HTML = { m, buf: fs.readFileSync(f) };
+  return HTML.buf;
+}
 
 /* ---------- HTTP ---------- */
 const json = (res, o, code = 200) => { const s = JSON.stringify(o); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(s); };
@@ -481,9 +501,9 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('referrer-policy', 'no-referrer');
     const ip = clientIp(req);
-    if (p.startsWith('/api/') && !allow('ip:' + ip, 120, 40)) { res.writeHead(429, { 'retry-after': '2' }); return res.end(); }
+    if (!allow('ip:' + ipKey(ip), 120, 40)) { res.writeHead(429, { 'retry-after': '2' }); return res.end(); }
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
-      const html = fs.readFileSync(path.join(ROOT, 'index.html'));
+      const html = indexHtml();
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP }); return res.end(html);
     }
     if (p === '/api/ping') return json(res, { ok: true });
@@ -492,6 +512,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/events' && req.method === 'GET') {
       const uid = sesUid(url.searchParams.get('token')); if (!uid) { res.writeHead(401); return res.end(); }
       const mine = [...CLIENTS].filter(c => c.uid === uid); if (mine.length >= 4) { try { mine[0].res.end(); } catch (e) { } CLIENTS.delete(mine[0]); }
+      if (CLIENTS.size >= 5000) { res.writeHead(503); return res.end(); }
       const r = { uid };
       res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
       const c = { res, uid: r.uid }; CLIENTS.add(c);
@@ -513,6 +534,27 @@ const server = http.createServer(async (req, res) => {
     res.end('Ошибка запроса');
   }
 });
+process.on('uncaughtException', e => log('Необработанная ошибка:', e && e.stack || e));
+process.on('unhandledRejection', e => log('Необработанный промис:', e && e.stack || e));
+let stopping = false;
+function shutdown() {
+  if (stopping) return; stopping = true; log('Останавливаюсь: возвращаю ставки из незавершённых игр');
+  try {
+    for (const b of BATTLES.values()) for (const p of b.players) if (p.uid) { const u = load(p.uid); if (u && !u.S.inf) { u.S.bal += b.cost; persist(u); } }
+    if (CR.ph !== 'end') for (const x of CR.bets) if (x.uid && !x.out) { const u = load(x.uid); if (u && !u.S.inf) { u.S.bal += x.bet; persist(u); } }
+  } catch (e) { log('Ошибка возврата ставок:', e.message); }
+  server.close(); setTimeout(() => process.exit(0), 500);
+}
+process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
+function backup() {
+  try {
+    const dir = path.join(DATA_DIR, 'backup'); fs.mkdirSync(dir, { recursive: true });
+    const d = new Date(), name = `khlam-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.db`, f = path.join(dir, name);
+    if (!fs.existsSync(f)) db.exec(`VACUUM INTO '${f.replace(/'/g, "''")}'`);
+    fs.readdirSync(dir).filter(x => /^khlam-.*\.db$/.test(x)).sort().slice(0, -7).forEach(x => fs.unlinkSync(path.join(dir, x)));
+  } catch (e) { log('Ошибка резервной копии:', e.message); }
+}
+backup(); setInterval(backup, 3600e3);
 crNew();
 server.listen(PORT, HOST, () => log(`Хламкейс слушает ${HOST}:${PORT}${PUBLIC_URL ? ' · ' + PUBLIC_URL : ''}`));
 botLoop();

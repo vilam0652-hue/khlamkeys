@@ -149,6 +149,9 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=$DATA
+MemoryMax=512M
+TasksMax=256
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target
@@ -179,7 +182,9 @@ cat > "$CF" <<EOF
 # khlamkeys
 $SITE
 	encode gzip
-	reverse_proxy 127.0.0.1:$APORT
+	reverse_proxy 127.0.0.1:$APORT {
+		flush_interval -1
+	}
 }
 EOF
 caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || die "Caddy не принял конфиг $CF"
