@@ -187,7 +187,7 @@ const metaSet = (k, v) => db.prepare('INSERT INTO meta(k,v) VALUES(?,?) ON CONFL
 const annNow = () => { const a = metaGet('ann'); return a && a.text && (!a.until || a.until > Date.now()) ? a : null; };
 
 let BOT = '';
-const refLink = id => BOT ? `https://t.me/${BOT}?start=r${id}` : PUBLIC_URL ? `${PUBLIC_URL}/?ref=${id}` : '';
+const refLink = id => BOT ? `https://t.me/${BOT}?start=r${id}` : PUBLIC_URL ? `${PUBLIC_URL}/play?ref=${id}` : '';
 function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, role: u.role || '', named: !!u.named, tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
 const cfg = () => ({ webOpens: 30, bot: BOT, channel: CHANNEL, apk: '/app.apk', tasks: TASKS.filter(taskOn), daily: DAILY, welcome: REF_WELCOME, refBonus: REF_ACTIVE, refOpens: ACTIVE_OPENS });
 function refCheck(u) {
@@ -704,6 +704,11 @@ function staticFile(f) {
   if (c && c.m === m) return c.buf;
   const buf = fs.readFileSync(f); STATIC.set(f, { m, buf }); return buf;
 }
+let STATS = null;
+function pubStats() {
+  if (!STATS || Date.now() - STATS.at > 30e3) { const r = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(opened),0) AS o FROM users').get(); STATS = { at: Date.now(), players: Number(r.n), opened: Number(r.o) }; }
+  return { players: STATS.players, opened: STATS.opened, online: onlineCount() };
+}
 let HTML = null;
 function indexHtml() {
   const f = path.join(ROOT, 'index.html'), m = fs.statSync(f).mtimeMs;
@@ -732,7 +737,11 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('referrer-policy', 'no-referrer');
     const ip = clientIp(req);
     if (!allow('ip:' + ipKey(ip), 120, 40)) { res.writeHead(429, { 'retry-after': '2' }); return res.end(); }
-    if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
+    if (req.method === 'GET' && p === '/' && !/KhlamkeysApp/.test(req.headers['user-agent'] || '') && fs.existsSync(path.join(ROOT, 'site.html'))) {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP }); return res.end(staticFile(path.join(ROOT, 'site.html')));
+    }
+    if (p === '/api/stats' && req.method === 'GET') return json(res, pubStats());
+    if (req.method === 'GET' && (p === '/' || p === '/play' || p === '/index.html')) {
       const html = indexHtml();
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP }); return res.end(html);
     }
