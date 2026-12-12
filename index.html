@@ -225,6 +225,12 @@ button.it{color:inherit;font:inherit;border:0;border-bottom:5px solid var(--r);c
 .appdl svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @keyframes pulseg{50%{box-shadow:0 5px 0 #a87708,0 0 0 8px rgba(242,182,44,.18)}}
 .cmp{width:100%;min-width:0!important;table-layout:fixed}.cmp th:first-child{width:40%}.cmp th{overflow-wrap:normal!important;font-size:13px}.cmp td,.cmp th{padding:10px 6px;overflow-wrap:anywhere}.cmp td:nth-child(2){color:var(--mute)}.cmp td:nth-child(3){color:var(--c1);font-weight:700}
+.gate{position:fixed;inset:0;z-index:90;background:radial-gradient(ellipse at 50% 20%,#1f3b2a,var(--deep) 70%);display:grid;place-items:center;padding:20px;overflow:auto}
+.gatec{max-width:400px;width:100%;text-align:center}.gatec img{width:110px;height:110px;border-radius:26px;box-shadow:0 10px 40px rgba(242,182,44,.35);animation:floaty 3s ease-in-out infinite}
+.gatec h2{font-size:28px;margin:14px 0 4px}.gatec p{color:var(--mute);margin:0 0 16px}
+.gatec form{display:flex;flex-direction:column;gap:10px;text-align:left}.gatec .f{width:100%}.gatec .go{min-height:52px}
+.gatec .err{color:var(--rust);min-height:20px;margin:6px 0 0;font-size:14px;text-align:left}
+.gor{display:flex;align-items:center;gap:10px;color:var(--mute);margin:20px 0 14px;font-size:14px}.gor::before,.gor::after{content:"";flex:1;height:1px;background:var(--edge)}
 .appm{position:fixed;inset:0;z-index:60;background:rgba(4,10,6,.72);display:grid;place-items:center;padding:16px;animation:rise .25s}
 .appmc{position:relative;max-width:420px;width:100%;background:var(--deep);border:2px solid var(--c4);border-radius:20px;padding:24px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .appmc img{width:96px;height:96px;border-radius:22px;margin:-60px auto 8px;display:block;box-shadow:0 8px 30px rgba(242,182,44,.4)}
@@ -678,6 +684,15 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 40px
 <div class="appm" id="appm" hidden role="dialog" aria-modal="true" aria-labelledby="appmt"><div class="appmc"><button class="x" type="button" id="appmx" aria-label="Закрыть">✕</button><img src="img/logo.webp" alt=""><h2 id="appmt"></h2><p id="appmp"></p>
   <ul class="perks"><li>Ежедневная награда <b>×2</b></li><li>Бутылки <b>+50</b> вместо +25</li><li>Ящики <b>без лимита</b> и по 5 за раз</li><li><b>+300 монет</b> за первый вход из приложения</li></ul>
   <a class="go appdl" href="https://github.com/vilam0652-hue/khlamkeys/releases/latest/download/khlamkeys.apk" data-dl><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Скачать приложение</a><br><button class="later" type="button" id="appml">Позже</button></div></div>
+<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gatet"><div class="gatec">
+  <img src="img/logo.webp" alt="">
+  <h2 id="gatet">Добро пожаловать на свалку</h2>
+  <p>Придумай ник. Его увидят в ленте дропа, батлах и топе, и никто другой его уже не займёт.</p>
+  <form id="gname"><input class="f" id="gnin" maxlength="18" placeholder="Твой ник" aria-label="Ник" autocomplete="nickname" enterkeyhint="go"><button class="go" type="submit">Начать игру</button><p class="err" id="gnerr" aria-live="polite"></p></form>
+  <div class="gor">или</div>
+  <p style="margin-bottom:10px">Уже играл на другом устройстве? Возьми там код в Профиле → «Перенос аккаунта».</p>
+  <form id="gcode"><input class="f" id="gcin" maxlength="20" placeholder="Код: XXXX-XXXX-XXXX" aria-label="Код переноса" autocomplete="off" style="text-transform:uppercase"><button class="ghost" type="submit" style="min-height:48px">Войти по коду</button><p class="err" id="gcerr" aria-live="polite"></p></form>
+</div></div>
 <footer id="foot">Игра без реальных денег: монеты игровые, купить или вывести их нельзя. Соперники в ленте, батлах, краше и топе — боты. Прогресс хранится в этом браузере.</footer>
 </div>
 </div>
@@ -914,7 +929,7 @@ const left=t=>{const s=Math.max(0,Math.ceil((t-sNow())/1000)),h=s/3600|0,m=(s%36
 /* ---------- online ---------- */
 async function api(a,b={}){try{const r=await fetch('api/act',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+TOK},body:JSON.stringify({...b,a,app:IS_APP,and:IS_AND})});const j=await r.json();if(j.relogin){location.reload();return{err:'Сессия устарела'}}if(j.banned)showBan(j.banned);return j}catch(e){return{err:'Нет связи с сервером. Проверь интернет.'}}}
 function applyState(st){const old=S&&S.lvl,p={fast:S?S.fast:false,multi:S?S.multi:1,mini:S?S.mini:false,mute:S?S.mute:false};S=Object.assign(fresh(),st,p);bottleAt=S.bottleAt||0;if(old&&S.lvl>old)lvUp(S.lvl,S.lvl*100);all();}
-function sync(r){if(!r)return;if(r.me){MEI=r.me;ME=esc(MEI.name);if($('fold'))admNav();}if(r.state)applyState(r.state);}
+function sync(r){if(!r)return;if(r.me){MEI=r.me;ME=esc(MEI.name);if($('fold'))admNav();gateCheck();}if(r.state)applyState(r.state);}
 async function act(a,b){pend=true;const r=await api(a,b);pend=false;if(r.err)note(r.err);if(r.lock)appModal(r.lock);sync(r);return r}
 async function goOnline(){
   if(location.protocol==='file:'||BAN)return false;
@@ -1275,7 +1290,7 @@ $('ressell').onclick=()=>{sell(x=>LAST.includes(x.u));$('res').hidden=true;};
 $('resok').onclick=()=>{$('res').hidden=true;};
 $('resagain').onclick=()=>{$('res').hidden=true;open('buy');};
 $('res').onclick=e=>{if(e.target===$('res'))$('res').hidden=true;};
-document.addEventListener('keydown',e=>{if(!S)return;if(e.key==='Escape'){$('res').hidden=true;$('app').classList.remove('open');return}
+document.addEventListener('keydown',e=>{if(!S)return;if(!$('gate').hidden||!$('appm').hidden||BAN)return;if(e.key==='Escape'){$('res').hidden=true;$('app').classList.remove('open');return}
   if($('v-cases').hidden||e.target.closest('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   const onBtn=e.target.tagName==='BUTTON'||e.target.tagName==='A';
   if(e.code==='Space'&&!onBtn){e.preventDefault();$('res').hidden=true;open('buy');}
@@ -1322,9 +1337,15 @@ $('soct').onclick=async e=>{const b=e.target.closest('[data-tk]');if(!b||pend)re
   if(id==='apk'&&!IS_APP){location.href=CFG.apk;return}
   claimTask(id);};
 $('xget').onclick=async()=>{const r=await act('tcode');if(r.code){$('xcode').textContent=r.code;$('xcode').hidden=false;try{navigator.clipboard.writeText(r.code).catch(()=>{})}catch(_){}note('Запиши этот код: он действует 7 дней')}};
-$('xform').onsubmit=async e=>{e.preventDefault();const c=$('xin').value.trim();if(c.length<8)return note('Введи код полностью');
-  let r;try{r=await(await fetch('api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tcode:c,app:IS_APP})})).json()}catch(_){return note('Нет связи с сервером')}
-  if(!r||!r.guest)return note(esc((r&&r.err)||'Код не подошёл'));try{localStorage.setItem(KEY+'-guest',r.guest)}catch(_){}note('Готово, захожу в аккаунт…');setTimeout(()=>location.reload(),600)};
+async function codeLogin(c,say){c=String(c||'').trim();if(c.replace(/[^0-9a-z]/gi,'').length<12)return say('Введи код полностью: 12 букв и цифр');
+  let r;try{r=await(await fetch('api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tcode:c,app:IS_APP})})).json()}catch(_){return say('Нет связи с сервером')}
+  if(!r||!r.guest)return say((r&&r.err)||'Код не подошёл');try{localStorage.setItem(KEY+'-guest',r.guest)}catch(_){}say('Готово, захожу в аккаунт…',1);setTimeout(()=>location.reload(),600)}
+$('xform').onsubmit=e=>{e.preventDefault();codeLogin($('xin').value,t=>note(esc(t)))};
+function gateCheck(){const g=$('gate');if(!ON||!MEI||MEI.named||BAN){g.hidden=true;return}if(g.hidden){g.hidden=false;setTimeout(()=>{try{$('gnin').focus()}catch(e){}},300)}}
+$('gname').onsubmit=async e=>{e.preventDefault();const nm=$('gnin').value.trim(),er=$('gnerr');er.textContent='';
+  if(nm.length<2)return er.textContent='Ник от 2 до 18 символов';const b=e.submitter||$('gname').querySelector('button');b.disabled=true;
+  const r=await api('name',{name:nm});b.disabled=false;if(r.err){er.textContent=r.err;return}sync(r);gateCheck();renderProfile();sfx('ok');note('Привет, '+esc(MEI.name)+'! Первый ящик ждёт')};
+$('gcode').onsubmit=e=>{e.preventDefault();const er=$('gcerr');er.style.color='';codeLogin($('gcin').value,(t,ok)=>{er.style.color=ok?'var(--c1)':'';er.textContent=t})};
 $('nform').onsubmit=async e=>{e.preventDefault();const r=await act('name',{name:$('nname').value});if(!r.err){note('Имя сохранено');$('nname').blur();renderProfile();}};
 const claim=(rw,txt,a,id)=>{if(ON){act(a,{q:id}).then(r=>{if(r.rw)note(`+${fmt(r.rw)} монет: ${txt}`)});return}S.bal+=rw;note(`+${fmt(rw)} монет: ${txt}`);all();};
 $('quests').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=QUESTS.find(x=>x.id===b.dataset.q);if(S.qd.includes(q.id)||q.f(S)<q.g)return;if(!ON)S.qd.push(q.id);claim(q.rw,q.n,'claim',q.id);};
@@ -1436,7 +1457,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-dl]');if(a
 function appPromo(){if(IS_APP)return;$('appb').hidden=false;$('appstrip').hidden=!IS_AND;
   if(!IS_AND)$('appos').textContent='Приложение для Android. Открой эту страницу на телефоне с Android, чтобы скачать. На iPhone играй в браузере.';
   let last=0;try{last=+localStorage.getItem(KEY+'-appm')||0}catch(e){}
-  if(IS_AND&&Date.now()-last>12*3600e3)setTimeout(()=>{if($('appm').hidden&&!busy&&!BAN)appModal('promo')},25000)}
+  if(IS_AND&&Date.now()-last>12*3600e3)setTimeout(()=>{if($('appm').hidden&&$('gate').hidden&&!busy&&!BAN)appModal('promo')},25000)}
 const VIEWS=['cases','battles','upg','contract','crash','mines','bonus','inventory','collection','quests','top','promo','profile','admin','app'];
 function route(){if(!S)return;let v=location.hash.slice(1);if(v==='upgrade')v='upg';if(!VIEWS.includes(v)||(v==='admin'&&!isStaff())||(v==='app'&&IS_APP))v='cases';
   VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);const ve=$('v-'+v);ve.classList.remove('enter');void ve.offsetWidth;ve.classList.add('enter');$('app').classList.remove('open');
@@ -1502,7 +1523,7 @@ function startOnline(){checkDay();if(IS_APP){$('bottles').textContent='Сдат�
   $('blead').textContent='Создай батл, и его увидят все игроки онлайн. Все открывают одинаковые ящики, у кого дроп дороже, тот забирает всё. Если за 20 секунд никто не зайдёт, места займут боты. В безумном режиме побеждает самый дешёвый дроп.';
   $('foot').textContent='Игра без реальных денег: монеты игровые, купить или вывести их нельзя. Прогресс хранится на сервере. В ленте, краше и батлах вместе с людьми играют боты.';
   if(inTG&&TG.onEvent)try{TG.onEvent('homeScreenAdded',()=>claimTask('home'))}catch(e){}
-  $('app').classList.toggle('mini',!!S.mini);renderWheelSvg();renderBattleSetup();admNav();all();route();ro.observe($('reels'));cro.observe($('cfig'));
+  $('app').classList.toggle('mini',!!S.mini);renderWheelSvg();renderBattleSetup();admNav();gateCheck();all();route();ro.observe($('reels'));cro.observe($('cfig'));
   connect();requestAnimationFrame(crTick);if(Date.now()<bottleAt)tickBottles();}
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }

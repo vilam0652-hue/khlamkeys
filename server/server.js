@@ -141,7 +141,7 @@ function load(id) {
   if (USERS.has(id)) return USERS.get(id);
   const r = Q.byId.get(id); if (!r) return null;
   let st = {}; try { st = JSON.parse(r.state || '{}'); } catch (e) { }
-  const u = { id: r.id, tg: r.tg, name: r.name || ('Игрок ' + r.id), ref: r.ref, active: r.active, role: r.role || '', banned: r.banned || 0, banReason: r.ban_reason || '', S: Object.assign(blank(), st) };
+  const u = { id: r.id, tg: r.tg, name: r.name || ('Игрок ' + r.id), ref: r.ref, active: r.active, named: r.name_key != null, role: r.role || '', banned: r.banned || 0, banReason: r.ban_reason || '', S: Object.assign(blank(), st) };
   USERS.set(id, u); return u;
 }
 function persist(u) { const S = u.S; Q.save.run(u.name, JSON.stringify(S), Math.round(S.bestV || 0), S.best || null, S.opened, S.lvl, S.inf ? 1 : 0, Date.now(), u.id); }
@@ -166,7 +166,7 @@ function claimName(u, nm, force) {
   if (!force && reservedName(k)) return 'Такое имя брать нельзя';
   const ex = Q.byKey.get(k); if (ex && ex.id !== u.id) return 'Это имя уже занято другим игроком';
   try { Q.setNameKey.run(nm, k, u.id); } catch (e) { return 'Это имя уже занято другим игроком'; }
-  u.name = nm; return null;
+  u.name = nm; u.named = true; return null;
 }
 // один раз: закрепить уже существующие имена за теми, кто взял их первым
 if (!db.prepare("SELECT 1 FROM meta WHERE k='names1'").get()) {
@@ -188,7 +188,7 @@ const annNow = () => { const a = metaGet('ann'); return a && a.text && (!a.until
 
 let BOT = '';
 const refLink = id => BOT ? `https://t.me/${BOT}?start=r${id}` : PUBLIC_URL ? `${PUBLIC_URL}/?ref=${id}` : '';
-function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, role: u.role || '', tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
+function meInfo(u) { const c = Q.refCount.get(u.id); return { id: u.id, name: u.name, role: u.role || '', named: !!u.named, tg: !!u.tg, refs: Number(c.n), active: Number(c.a), link: refLink(u.id) }; }
 const cfg = () => ({ webOpens: 30, bot: BOT, channel: CHANNEL, apk: '/app.apk', tasks: TASKS.filter(taskOn), daily: DAILY, welcome: REF_WELCOME, refBonus: REF_ACTIVE, refOpens: ACTIVE_OPENS });
 function refCheck(u) {
   if (!u.ref || u.active || u.S.refBad || u.S.opened < ACTIVE_OPENS) return;
@@ -562,7 +562,7 @@ function admin(u, b) {
     case 'kick': { kick(t.id); audit('kick', t.id); return { ok: 'Соединение игрока закрыто' }; }
     case 'rename': {
       const nm = String(b.name || '').trim();
-      if (!nm) { Q.setNameKey.run('Игрок ' + t.id, null, t.id); t.name = 'Игрок ' + t.id; }
+      if (!nm) { Q.setNameKey.run('Игрок ' + t.id, null, t.id); t.name = 'Игрок ' + t.id; t.named = false; }
       else { const e = claimName(t, nm, true); if (e) return { err: e }; }
       tell('Администратор изменил твоё имя на «' + t.name + '»'); audit('rename', t.id, t.name); return { ok: 'Имя изменено: ' + t.name };
     }
